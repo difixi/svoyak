@@ -30,7 +30,7 @@
     .top-bar {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 20px;
       padding: 16px 32px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
@@ -38,7 +38,7 @@
       flex-shrink: 0;
     }
 
-    /* Индикатор эфира и голоса ведущего */
+    /* Индикатор эфира */
     .host-box {
       width: 96px;
       height: 76px;
@@ -95,6 +95,7 @@
       border-radius: 10px;
       text-align: center;
       border: 1px solid var(--border);
+      flex-shrink: 0;
     }
     .pin-card small { color: var(--muted); font-weight: 600; letter-spacing: 1.5px; font-size: 0.68rem; display: block; margin-bottom: 2px; }
     .pin-code { font-size: 1.85rem; font-weight: 700; color: var(--accent); letter-spacing: 4px; font-variant-numeric: tabular-nums; }
@@ -102,6 +103,31 @@
     .controls-col { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
     .controls-col .btn { white-space: nowrap; }
 
+    /* Выпадающее меню шестерёнки */
+    .settings-wrap { position: relative; flex-shrink: 0; }
+    .settings-menu {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      width: 290px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+      z-index: 100;
+    }
+    .settings-menu label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
 
     /* Рабочая зона */
     .main-area {
@@ -123,16 +149,16 @@
       padding: 40px 48px;
       border-radius: 16px;
       border: 1px solid var(--border);
-      max-width: 900px;
+      max-width: 860px;
       width: 100%;
     }
     #qrcode { background: #ffffff; padding: 12px; border-radius: 10px; }
-    .lobby-controls { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+    .lobby-controls { flex: 1; display: flex; flex-direction: column; gap: 16px; }
     .lobby-controls h2 { font-size: 1.65rem; font-weight: 600; letter-spacing: -0.3px; }
 
     select, input[type="file"] {
       background: var(--bg);
-      padding: 11px 14px;
+      padding: 12px 14px;
       border-radius: 8px;
       border: 1px solid var(--border);
       color: var(--text);
@@ -145,7 +171,7 @@
       background: var(--accent);
       color: #0E0E10;
       border: none;
-      padding: 11px 20px;
+      padding: 12px 20px;
       font-size: 0.95rem;
       font-weight: 600;
       border-radius: 8px;
@@ -227,20 +253,28 @@
       width: 100%;
       max-width: 960px;
       background: var(--surface);
-      padding: 52px 60px;
+      padding: 48px 56px;
       border-radius: 16px;
       border: 1px solid var(--border);
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: 24px;
     }
     .question-screen.buzz-open { border-color: var(--success); }
     .q-meta { color: var(--muted); font-size: 0.9rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
     .q-text { font-size: 2rem; font-weight: 500; line-height: 1.45; }
-    .q-answer { font-size: 1.75rem; color: var(--success); font-weight: 600; padding-top: 22px; border-top: 1px solid var(--border); }
+    .q-answer { font-size: 1.75rem; color: var(--success); font-weight: 600; padding-top: 20px; border-top: 1px solid var(--border); }
     .timer-bar { height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
     .timer-fill { height: 100%; background: var(--accent); width: 100%; transition: width 0.15s linear; }
+
+    .live-host-bar {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
 
     .final-themes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
     .final-theme-card {
@@ -305,6 +339,17 @@
       <button class="btn btn-secondary" id="btn-end-game" style="padding:7px 14px; font-size:0.85rem;">Завершить</button>
       <button class="btn" id="btn-new-game" style="padding:7px 14px; font-size:0.85rem;">Новая игра</button>
     </div>
+
+    <div class="settings-wrap">
+      <button class="btn btn-secondary" id="btn-settings" style="padding:12px 14px; font-size:1.1rem;" title="Настройки студии">⚙</button>
+      <div class="settings-menu hidden" id="settings-menu">
+        <label>Управление эфиром</label>
+        <button class="btn btn-secondary" id="btn-mute" style="width:100%;">Звук: ВКЛ</button>
+        <button class="btn btn-secondary" id="btn-live-host" style="width:100%;">Живой ведущий: ВЫКЛ</button>
+        <label style="margin-top:4px;">Загрузить свой пакет (.siq / .json)</label>
+        <input type="file" id="pack-file" accept=".siq,.json" style="width:100%; font-size:0.85rem;">
+      </div>
+    </div>
   </div>
 
   <div class="main-area">
@@ -314,20 +359,17 @@
         <h2>Подключение игроков</h2>
         <p style="color:var(--muted); font-size:0.95rem;">Отсканируйте QR-код камерой телефона или введите PIN на странице <b>play.html</b>.</p>
 
-        <label style="font-size:0.82rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:1px;">Тематика игры (3 раунда × 5 тем + финал):</label>
+        <label style="font-size:0.8rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:1px;">Тематика игры (3 раунда × 5 тем + финал)</label>
         <select id="preset-select">
           <option value="newyear">Новогодняя и зимняя</option>
           <option value="music">Музыка, кино и игры</option>
           <option value="classic">Классическая эрудиция</option>
         </select>
 
-        <label style="font-size:0.82rem; color:var(--muted);">Или собственный пакет (.siq / .json):</label>
-        <input type="file" id="pack-file" accept=".siq,.json">
         <div id="pack-info" style="color: var(--accent); font-weight: 500; font-size:0.9rem;">Подготовка базы...</div>
 
         <div style="display:flex; gap:12px; margin-top:4px;">
           <button class="btn" id="btn-start" disabled>Начать игру</button>
-          <button class="btn btn-secondary" id="btn-mute">Звук: ВКЛ</button>
         </div>
       </div>
     </div>
@@ -342,6 +384,13 @@
       <div class="q-text" id="q-text">Текст вопроса</div>
       <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
       <div class="q-answer hidden" id="q-answer">Правильный ответ</div>
+
+      <div class="live-host-bar hidden" id="live-host-controls">
+        <button class="btn btn-secondary" id="lh-reveal">Открыть ответ</button>
+        <button class="btn" style="background:var(--success); color:#fff;" id="lh-yes">Засчитать (+)</button>
+        <button class="btn" style="background:var(--danger); color:#fff;" id="lh-no">Не засчитать (-)</button>
+        <button class="btn btn-secondary" id="lh-skip">Пропустить вопрос</button>
+      </div>
     </div>
 
     <div class="question-screen hidden" id="screen-final">
