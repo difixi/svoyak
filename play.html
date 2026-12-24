@@ -120,31 +120,31 @@
     </div>
   </div>
   <script>
+    const DB_URL = "https://svoyak-a071b-default-rtdb." + "europe-west1.firebasedatabase.app";
+
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('pin')) {
       document.getElementById('inp-pin').value = urlParams.get('pin');
     }
 
-    let peer = null;
-    let conn = null;
     const myId = 'p_' + Math.random().toString(36).slice(2, 8);
     let myName = '';
+    let roomPin = '';
+    let pollTimer = null;
 
     const views = ['view-login', 'view-wait', 'view-pick', 'view-buzz', 'view-answer', 'view-final'];
     function showView(id) {
       views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
     }
 
-    function send(payload) {
-      if (conn && conn.open) conn.send({ pid: myId, ...payload });
+    async function send(payload) {
+      if (!roomPin) return;
+      const actionId = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      await fetch(`${DB_URL}/rooms/${roomPin}/actions/${actionId}.json`, {
+        method: 'PUT',
+        body: JSON.stringify({ pid: myId, ...payload })
+      });
     }
-    const peerReady = new Promise(resolve => {
-      if (window.Peer) return resolve();
-      const s = document.createElement('script');
-      s.src = 'https://unpkg.' + 'com/peerjs@1.5.4/dist/peerjs.min.js';
-      s.onload = resolve;
-      document.head.appendChild(s);
-    });
 
     document.getElementById('btn-connect').onclick = async () => {
       const pin = document.getElementById('inp-pin').value.trim();
@@ -155,26 +155,33 @@
         err.textContent = 'Введите 4-значный PIN с экрана ТВ';
         return;
       }
-      err.textContent = 'Подключение...';
+      err.textContent = 'Проверка комнаты...';
 
-      await peerReady;
-      peer = new Peer();
-      peer.on('open', () => {
-        conn = peer.connect('svoyak-room-' + pin, { reliable: true });
-        conn.on('open', () => {
-          document.getElementById('player-header').classList.remove('hidden');
-          document.getElementById('p-name').textContent = myName;
-          send({ action: 'join', name: myName });
-        });
-        conn.on('data', renderState);
-        conn.on('close', () => {
-          showView('view-login');
-          err.textContent = 'Соединение с ТВ разорвано.';
-        });
-      });
-      peer.on('error', () => {
-        err.textContent = 'Комната не найдена. Проверьте PIN.';
-      });
+      try {
+        const res = await fetch(`${DB_URL}/rooms/${pin}/state.json`);
+        const st = await res.json();
+        if (!st) {
+          err.textContent = 'Комната не найдена. Проверьте PIN на экране ТВ.';
+          return;
+        }
+        if (st.phase !== 'LOBBY' && !(st.players && st.players[myId])) {
+          err.textContent = 'Игра уже началась, вход закрыт!';
+          return;
+        }
+        roomPin = pin;
+        document.getElementById('player-header').classList.remove('hidden');
+        document.getElementById('p-name').textContent = myName;
+        await send({ action: 'join', name: myName });
+
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(async () => {
+          const r = await fetch(`${DB_URL}/rooms/${roomPin}/state.json`);
+          const data = await r.json();
+          if (data) renderState(data);
+        }, 350);
+      } catch (e) {
+        err.textContent = 'Ошибка сети. Проверьте интернет.';
+      }
     };
 
     document.getElementById('btn-buzz').onclick = () => send({ action: 'buzz' });
@@ -194,16 +201,12 @@
 
     document.getElementById('btn-f-yes').onclick = () => send({ action: 'judge_final', correct: true });
     document.getElementById('btn-f-no').onclick = () => send({ action: 'judge_final', correct: false });
-
     function renderState(state) {
-      if (state.error) {
-        showView('view-login');
-        document.getElementById('login-error').textContent = state.error;
-        return;
-      }
-
-      const me = state.players[myId];
+      const players = state.players || {};
+      const blocked = state.blocked_players || [];
+      const me = players[myId];
       if (!me) return;
+
       document.getElementById('p-score').textContent = me.score;
 
       if (state.phase === 'LOBBY') {
@@ -214,13 +217,13 @@
           showView('view-pick');
           const list = document.getElementById('pick-list');
           list.innerHTML = '';
-          state.board.forEach(t => {
+          (state.board || []).forEach(t => {
             const grp = document.createElement('div');
             grp.className = 'theme-group';
-            grp.innerHTML = '<div class="theme-title">' + t.name + '</div>';
+            grp.innerHTML = `<div class="theme-title">${t.name}</div>`;
             const grid = document.createElement('div');
             grid.className = 'price-grid';
-            t.questions.forEach(q => {
+            (t.questions || []).forEach(q => {
               const b = document.createElement('button');
               b.className = 'price-btn';
               b.textContent = q.used ? '—' : q.price;
@@ -233,15 +236,14 @@
           });
         } else {
           showView('view-wait');
-          const activeName = state.players[state.active_player] ? state.players[state.active_player].name : 'другой игрок';
-          document.getElementById('wait-msg').textContent = 'Вопрос выбирает ' + activeName + '...';
+          const activeName = players[state.active_player]?.name || 'другой игрок';
+          document.getElementById('wait-msg').textContent = `Вопрос выбирает ${activeName}...`;
         }
       } else if (state.phase === 'READING' || state.phase === 'BUZZING') {
         showView('view-buzz');
         const btn = document.getElementById('btn-buzz');
         const hint = document.getElementById('buzz-hint');
-        const isBlocked = state.blocked_players.includes(myId);
-        if (isBlocked) {
+        if (blocked.includes(myId)) {
           btn.disabled = true;
           hint.textContent = 'Вы уже отвечали на этот вопрос.';
         } else if (state.phase === 'READING') {
@@ -262,8 +264,8 @@
             : 'Ваш ход! Скажите ответ вслух, затем откройте правильный ответ.';
         } else {
           showView('view-wait');
-          const wName = state.players[state.buzzer_winner] ? state.players[state.buzzer_winner].name : 'Игрок';
-          document.getElementById('wait-msg').textContent = 'Отвечает ' + wName + '...';
+          const wName = players[state.buzzer_winner]?.name || 'Игрок';
+          document.getElementById('wait-msg').textContent = `Отвечает ${wName}...`;
         }
       } else if (state.phase.startsWith('FINAL_')) {
         showView('view-final');
@@ -276,11 +278,11 @@
             document.getElementById('final-ban-box').classList.remove('hidden');
             const list = document.getElementById('final-ban-list');
             list.innerHTML = '';
-            state.final_themes.forEach((t, idx) => {
+            (state.final_themes || []).forEach((t, idx) => {
               const b = document.createElement('button');
               b.className = 'btn btn-danger';
-              b.textContent = 'Убрать: ' + t.name;
-              b.onclick = () => send({ action: 'ban_theme', idx: idx });
+              b.textContent = `Убрать: ${t.name}`;
+              b.onclick = () => send({ action: 'ban_theme', idx });
               list.appendChild(b);
             });
           } else {
@@ -288,17 +290,17 @@
             document.getElementById('wait-msg').textContent = 'Другой игрок убирает тему финала...';
           }
         } else if (state.phase === 'FINAL_BET') {
-          if (me.bet === null) {
+          if (me.bet === null || me.bet === undefined) {
             document.getElementById('final-bet-box').classList.remove('hidden');
             const maxBet = Math.max(100, me.score);
             document.getElementById('inp-bet').max = maxBet;
-            document.getElementById('bet-hint').textContent = 'Ваша ставка (от 1 до ' + maxBet + '):';
+            document.getElementById('bet-hint').textContent = `Ваша ставка (от 1 до ${maxBet}):`;
           } else {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = 'Ставка ' + me.bet + ' принята! Ждём остальных...';
+            document.getElementById('wait-msg').textContent = `Ставка ${me.bet} принята! Ждём остальных...`;
           }
         } else if (state.phase === 'FINAL_Q') {
-          if (me.final_ans === '') {
+          if (!me.final_ans) {
             document.getElementById('final-write-box').classList.remove('hidden');
           } else {
             showView('view-wait');
@@ -314,7 +316,7 @@
         }
       } else if (state.phase === 'GAME_OVER') {
         showView('view-wait');
-        document.getElementById('wait-msg').textContent = 'Игра окончена! Ваш итоговый счёт: ' + me.score;
+        document.getElementById('wait-msg').textContent = `Игра окончена! Ваш итоговый счёт: ${me.score}`;
       }
     }
   </script>
