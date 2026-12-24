@@ -139,8 +139,15 @@
     function send(payload) {
       if (conn && conn.open) conn.send({ pid: myId, ...payload });
     }
+    const peerReady = new Promise(resolve => {
+      if (window.Peer) return resolve();
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.' + 'com/peerjs@1.5.4/dist/peerjs.min.js';
+      s.onload = resolve;
+      document.head.appendChild(s);
+    });
 
-    document.getElementById('btn-connect').onclick = () => {
+    document.getElementById('btn-connect').onclick = async () => {
       const pin = document.getElementById('inp-pin').value.trim();
       myName = document.getElementById('inp-name').value.trim() || 'Игрок';
       const err = document.getElementById('login-error');
@@ -151,6 +158,7 @@
       }
       err.textContent = 'Подключение...';
 
+      await peerReady;
       peer = new Peer();
       peer.on('open', () => {
         conn = peer.connect('svoyak-room-' + pin, { reliable: true });
