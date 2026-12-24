@@ -1,29 +1,29 @@
 const DB_URL = "https://svoyak-a071b-default-rtdb." + "europe-west1.firebasedatabase.app";
-// Открытый зеркальный датасет вопросов на GitHub
-const REMOTE_DB_URL = "https://raw.githubusercontent." + "com/v-v-k/svoya-igra-questions/master/questions.json";
 
 const MINIMAL_STUB = {
-  title: "Базовый тест (загрузите .siq или обновите базу)",
+  title: "Базовый тест",
   rounds: [
     {
       name: "Раунд 1",
       themes: [
-        { name: "Тест", questions: [
-          { price: 100, text: "Загрузите свой пакет .siq в меню выше или нажмите «Обновить вопросы».", answer: "Готово" }
-        ]}
+        {
+          name: "Тест",
+          questions: [
+            { price: 100, text: "Выберите тематику из списка или загрузите свой пакет .siq.", answer: "Готово" }
+          ]
+        }
       ]
     }
   ],
   final: {
     name: "Финал",
     themes: [
-      { name: "Финал", text: "Какая река является самой длинной в Европе?", answer: "Волга" }
+      { name: "Финал", text: "Самая длинная река в Европе.", answer: "Волга" }
     ]
   }
 };
 
 let pack = JSON.parse(JSON.stringify(MINIMAL_STUB));
-let cachedRemoteQuestions = null;
 let voiceEnabled = true;
 let roomPin = String(Math.floor(1000 + Math.random() * 9000));
 const processedActions = new Set();
@@ -76,117 +76,83 @@ function speak(text, onDone) {
   window.speechSynthesis.speak(utter);
 }
 
-// --- ЗАГРУЗКА СВЕЖИХ ВОПРОСОВ ИЗ ОТКРЫТОГО API / GITHUB ---
-async function buildRandomOnlinePack(categoryFilter = "classic") {
+async function buildRandomOnlinePack(categoryFilter = "newyear") {
   const info = document.getElementById("pack-info");
-  const labels = {
-    newyear: "Новогодняя и зимняя",
-    music: "Музыка, кино и игры",
-    classic: "Классическая эрудиция"
+  const queries = {
+    newyear: { label: "Новогодняя и зимняя", word: "новый год" },
+    music: { label: "Музыка, кино и игры", word: "музыка" },
+    classic: { label: "Классическая эрудиция", word: "" }
   };
-
-  info.textContent = "Получение тем из открытой базы...";
+  const cfg = queries[categoryFilter] || queries.classic;
+  info.textContent = "Загрузка вопросов из базы ЧГК и Своей игры...";
 
   try {
-    if (!cachedRemoteQuestions) {
-      // Пробуем загрузить с GitHub, если недоступно — берём случайные пакеты из открытого API db.chgk.info
-      try {
-        const res = await fetch(REMOTE_DB_URL);
-        if (!res.ok) throw new Error("GitHub fallback");
-        cachedRemoteQuestions = await res.json();
-      } catch {
-        const chgkRes = await fetch("https://db.chgk." + "info/xml/random/types5/limit80");
-        const xmlText = await chgkRes.text();
-        cachedRemoteQuestions = parseChgkXmlToTopics(xmlText);
-      }
+    const baseApi = "https://db.chgk." + "info/xml/";
+    const targetUrl = cfg.word
+      ? baseApi + "search/questions/" + encodeURIComponent(cfg.word) + "/types5/limit80"
+      : baseApi + "random/types5/limit80";
+
+    const proxyUrl = "https://api.allorigins." + "win/raw?url=" + encodeURIComponent(targetUrl);
+    const res = await fetch(proxyUrl);
+    if (!res.ok) throw new Error("Ошибка ответа базы");
+
+    const xmlText = await res.text();
+    const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    const qNodes = Array.from(doc.getElementsByTagName("question"));
+
+    const cleanQs = [];
+    for (const node of qNodes) {
+      const q = (node.getElementsByTagName("Question")[0]?.textContent || "").replace(/\s+/g, " ").trim();
+      const a = (node.getElementsByTagName("Answer")[0]?.textContent || "").replace(/\s+/g, " ").trim();
+      const tour = (node.getElementsByTagName("TourTitle")[0]?.textContent || "").replace(/\s+/g, " ").trim();
+      if (!q || !a || q.length > 260 || /раздатк|картинк|рисун/i.test(q)) continue;
+      cleanQs.push({ text: q, answer: a, tour });
     }
 
-    const byTheme = {};
-    for (const item of cachedRemoteQuestions) {
-      const tName = (item.topic || item.theme || "").trim();
-      const qText = (item.question || item.text || "").trim();
-      const qAns = (item.answer || "").trim();
-      if (!tName || !qText || !qAns || qText.length > 260) continue;
-      if (!byTheme[tName]) byTheme[tName] = [];
-      byTheme[tName].push({ text: qText, answer: qAns });
-    }
+    if (cleanQs.length < 30) throw new Error("Мало вопросов по запросу");
 
-    const played = new Set(JSON.parse(localStorage.getItem("svoyak_played_themes") || "[]"));
-    let allThemes = Object.entries(byTheme)
-      .filter(([name, qs]) => qs.length >= 5 && !played.has(name))
-      .map(([name, qs]) => ({ name, questions: qs.slice(0, 5) }));
-
-    if (allThemes.length < 16) {
-      localStorage.removeItem("svoyak_played_themes");
-      allThemes = Object.entries(byTheme)
-        .filter(([, qs]) => qs.length >= 5)
-        .map(([name, qs]) => ({ name, questions: qs.slice(0, 5) }));
-    }
-
-    const keywords = {
-      newyear: /нов(ый|ого)|зим|снег|мороз|ёлк|праздн|рождеств|январ|декабр|сказк/i,
-      music: /музык|песн|кино|фильм|игр|актёр|групп|рок|поп|сериал|мульт/i,
-      classic: /.*/
-    };
-    const rx = keywords[categoryFilter] || /.*/;
-    const matched = allThemes.filter(t => rx.test(t.name));
-    const others = allThemes.filter(t => !rx.test(t.name));
-
-    const pool = [
-      ...matched.sort(() => Math.random() - 0.5),
-      ...others.sort(() => Math.random() - 0.5)
-    ];
-
-    if (pool.length < 16) throw new Error("Недостаточно тем в ответе");
-
-    const chosen = pool.slice(0, 16);
-    localStorage.setItem("svoyak_played_themes", JSON.stringify([...played, ...chosen.map(t => t.name)].slice(-500)));
+    cleanQs.sort(() => Math.random() - 0.5);
 
     const rounds = [0, 1, 2].map(rIdx => {
       const mult = rIdx + 1;
-      return {
-        name: `Раунд ${mult}`,
-        themes: chosen.slice(rIdx * 5, rIdx * 5 + 5).map(t => ({
-          name: t.name,
-          questions: t.questions.map((q, idx) => ({
-            price: (idx + 1) * 100 * mult,
-            text: q.text,
-            answer: q.answer
+      const themes = [];
+      for (let t = 0; t < 5; t++) {
+        const slice = cleanQs.slice((rIdx * 5 + t) * 5, (rIdx * 5 + t + 1) * 5);
+        const rawTour = slice[0]?.tour || "";
+        const themeName = rawTour && rawTour.length <= 34
+          ? rawTour
+          : `${cfg.label} — Блок ${rIdx * 5 + t + 1}`;
+
+        themes.push({
+          name: themeName,
+          questions: slice.map((item, qIdx) => ({
+            price: (qIdx + 1) * 100 * mult,
+            text: item.text,
+            answer: item.answer
           }))
-        }))
-      };
+        });
+      }
+      return { name: `Раунд ${mult}`, themes };
     });
 
-    const finalThemes = pool.slice(15, 20).map(t => ({
-      name: t.name,
-      text: t.questions[t.questions.length - 1].text,
-      answer: t.questions[t.questions.length - 1].answer
+    const finalSlice = cleanQs.slice(75, 80);
+    const finalThemes = (finalSlice.length ? finalSlice : cleanQs.slice(0, 5)).map((item, idx) => ({
+      name: item.tour && item.tour.length <= 34 ? item.tour : `Финальная тема ${idx + 1}`,
+      text: item.text,
+      answer: item.answer
     }));
 
-    pack = { title: `${labels[categoryFilter]} (Онлайн-база)`, rounds, final: { name: "Финальный раунд", themes: finalThemes } };
-    info.textContent = `Загружено: ${pack.title} — 3 раунда по 5 тем`;
+    pack = { title: cfg.label, rounds, final: { name: "Финальный раунд", themes: finalThemes } };
+    info.textContent = `Загружено из сети: ${cfg.label} (75 вопросов + финал)`;
   } catch (e) {
-    info.textContent = "Онлайн-база недоступна — загрузите готовый .siq файл выше";
+    info.textContent = "Не удалось загрузить из сети — загрузите свой .siq файл";
+    console.error(e);
   }
 }
 
-function parseChgkXmlToTopics(xmlStr) {
-  const doc = new DOMParser().parseFromString(xmlStr, "text/xml");
-  const qNodes = Array.from(doc.getElementsByTagName("question"));
-  const result = [];
-  qNodes.forEach((node, i) => {
-    const q = node.getElementsByTagName("Question")[0]?.textContent?.trim();
-    const a = node.getElementsByTagName("Answer")[0]?.textContent?.trim();
-    const topic = node.getElementsByTagName("TourTitle")[0]?.textContent?.trim() || `Тема №${Math.floor(i / 5) + 1}`;
-    if (q && a) result.push({ topic, question: q, answer: a });
-  });
-  return result;
-}
-
 document.getElementById("preset-select").addEventListener("change", async (e) => {
-  cachedRemoteQuestions = null;
   await buildRandomOnlinePack(e.target.value);
-  speak("Выбрана тематика: " + pack.title);
+  speak("Загружена тематика: " + pack.title);
 });
 document.getElementById("pack-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
@@ -360,7 +326,6 @@ async function broadcast() {
     body: JSON.stringify(payload)
   });
 }
-
 function handleAction(msg) {
   const { pid, action } = msg;
 
@@ -461,8 +426,7 @@ function handleAction(msg) {
         advanceAfterQuestion(`Ответ не засчитан. Никто не угадал, переходим дальше.`);
       }
     }
-  }
-  else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
+  } else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
     if (msg.idx >= 0 && msg.idx < state.final_themes.length && state.final_themes.length > 1) {
       const removed = state.final_themes.splice(msg.idx, 1)[0];
       const nextIdx = (state.player_order.indexOf(pid) + 1) % state.player_order.length;
@@ -533,7 +497,6 @@ function handleAction(msg) {
     }
   }
 }
-
 function advanceAfterQuestion(speechText) {
   clearTimer();
   const curRound = pack.rounds[state.round_idx];
@@ -646,6 +609,7 @@ function clearTimer() {
     timerInterval = null;
   }
 }
+
 document.getElementById("btn-start").onclick = () => {
   if (!state.player_order.length) return;
   state.phase = "BOARD";
