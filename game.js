@@ -181,20 +181,45 @@ function parseSiqXml(xmlStr, fallbackName) {
   return { title, rounds, final: finalData };
 }
 
-// --- ИНИЦИАЛИЗАЦИЯ WEBRTC (PEERJS) ---
-document.getElementById("room-pin").textContent = roomPin;
-const playUrl = new URL("play.html", window.location.href);
-playUrl.searchParams.set("pin", roomPin);
-new QRCode(document.getElementById("qrcode"), { text: playUrl.toString(), width: 170, height: 170 });
+// --- НАДЁЖНАЯ ЗАГРУЗКА БИБЛИОТЕК И ЗАПУСК КОМНАТЫ ---
+function loadScript(url) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = url;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
 
-const peer = new Peer("svoyak-room-" + roomPin);
-peer.on("open", () => {
-  speak(state.host_speech);
-});
+let peer = null;
 
-peer.on("connection", (conn) => {
-  conn.on("data", (msg) => handleAction(conn, msg));
-});
+async function initRoom() {
+  document.getElementById("room-pin").textContent = roomPin;
+  try {
+    await loadScript("https://cdnjs.cloudflare." + "com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js");
+    await loadScript("https://cdnjs.cloudflare." + "com/ajax/libs/jszip/3.10.1/jszip.min.js");
+    await loadScript("https://unpkg." + "com/peerjs@1.5.4/dist/peerjs.min.js");
+
+    const playUrl = new URL("play.html", window.location.href);
+    playUrl.searchParams.set("pin", roomPin);
+    new QRCode(document.getElementById("qrcode"), { text: playUrl.toString(), width: 170, height: 170 });
+
+    peer = new Peer("svoyak-room-" + roomPin);
+    peer.on("open", () => {
+      speak(state.host_speech);
+    });
+    peer.on("connection", (conn) => {
+      conn.on("data", (msg) => handleAction(conn, msg));
+    });
+  } catch (e) {
+    document.getElementById("host-speech").textContent = "Ошибка загрузки библиотек! Проверьте интернет или VPN.";
+    console.error(e);
+  }
+}
+
+initRoom();
+
 
 function broadcast() {
   const curRound = pack.rounds[state.round_idx] || null;
