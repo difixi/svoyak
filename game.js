@@ -1,4 +1,5 @@
-// --- ВСТРОЕННЫЙ ДЕМО-ПАКЕТ ---
+const DB_URL = "https://svoyak-a071b-default-rtdb.europe-west1.firebasedatabase.app";
+
 const DEMO_PACK = {
   title: "Демо-пакет (Встроенный)",
   rounds: [
@@ -42,15 +43,14 @@ const DEMO_PACK = {
   }
 };
 
-// --- СОСТОЯНИЕ ИГРЫ ---
 let pack = JSON.parse(JSON.stringify(DEMO_PACK));
 let voiceEnabled = true;
 const roomPin = String(Math.floor(1000 + Math.random() * 9000));
-const conns = {}; // pid -> DataConnection
+const processedActions = new Set();
 
 const state = {
-  phase: "LOBBY", // LOBBY, BOARD, READING, BUZZING, ANSWERING, SHOW_ANSWER, FINAL_BAN, FINAL_BET, FINAL_Q, FINAL_REVEAL, GAME_OVER
-  players: {},    // pid -> { name, score, bet, final_ans }
+  phase: "LOBBY",
+  players: {},
   player_order: [],
   active_player: null,
   round_idx: 0,
@@ -68,7 +68,6 @@ const state = {
 
 let timerInterval = null;
 
-// --- ОЗВУЧКА И АНИМАЦИЯ ВЕДУЩЕГО ---
 function speak(text, onDone) {
   document.getElementById("host-speech").textContent = text;
   const avatar = document.getElementById("host-avatar");
@@ -96,7 +95,6 @@ function speak(text, onDone) {
   window.speechSynthesis.speak(utter);
 }
 
-// --- ПАРСЕР .SIQ И .JSON В БРАУЗЕРЕ ---
 document.getElementById("pack-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -180,8 +178,6 @@ function parseSiqXml(xmlStr, fallbackName) {
 
   return { title, rounds, final: finalData };
 }
-
-// --- НАДЁЖНАЯ ЗАГРУЗКА БИБЛИОТЕК И ЗАПУСК КОМНАТЫ ---
 function loadScript(url) {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -192,36 +188,45 @@ function loadScript(url) {
   });
 }
 
-let peer = null;
-
 async function initRoom() {
   document.getElementById("room-pin").textContent = roomPin;
   try {
     await loadScript("https://cdnjs.cloudflare." + "com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js");
     await loadScript("https://cdnjs.cloudflare." + "com/ajax/libs/jszip/3.10.1/jszip.min.js");
-    await loadScript("https://unpkg." + "com/peerjs@1.5.4/dist/peerjs.min.js");
 
     const playUrl = new URL("play.html", window.location.href);
     playUrl.searchParams.set("pin", roomPin);
     new QRCode(document.getElementById("qrcode"), { text: playUrl.toString(), width: 170, height: 170 });
 
-    peer = new Peer("svoyak-room-" + roomPin);
-    peer.on("open", () => {
-      speak(state.host_speech);
-    });
-    peer.on("connection", (conn) => {
-      conn.on("data", (msg) => handleAction(conn, msg));
-    });
+    await fetch(`${DB_URL}/rooms/${roomPin}.json`, { method: "DELETE" });
+    await broadcast();
+    speak(state.host_speech);
+
+    setInterval(pollActions, 300);
   } catch (e) {
-    document.getElementById("host-speech").textContent = "Ошибка загрузки библиотек! Проверьте интернет или VPN.";
+    document.getElementById("host-speech").textContent = "Ошибка запуска комнаты! Проверьте интернет.";
     console.error(e);
   }
 }
 
-initRoom();
+async function pollActions() {
+  try {
+    const res = await fetch(`${DB_URL}/rooms/${roomPin}/actions.json`);
+    const actions = await res.json();
+    if (!actions) return;
 
+    const keys = Object.keys(actions).sort();
+    for (const k of keys) {
+      if (!processedActions.has(k)) {
+        processedActions.add(k);
+        handleAction(actions[k]);
+        fetch(`${DB_URL}/rooms/${roomPin}/actions/${k}.json`, { method: "DELETE" });
+      }
+    }
+  } catch (e) {}
+}
 
-function broadcast() {
+async function broadcast() {
   const curRound = pack.rounds[state.round_idx] || null;
   const board = curRound ? curRound.themes.map((t, tIdx) => ({
     idx: tIdx,
@@ -244,21 +249,18 @@ function broadcast() {
     reveal_pid: state.reveal_pid
   };
 
-  Object.values(conns).forEach(c => {
-    if (c.open) c.send(payload);
-  });
   renderTV(board);
+  await fetch(`${DB_URL}/rooms/${roomPin}/state.json`, {
+    method: "PUT",
+    body: JSON.stringify(payload)
+  });
 }
-// --- ЛОГИКА ДЕЙСТВИЙ ИГРОКОВ ---
-function handleAction(conn, msg) {
+
+function handleAction(msg) {
   const { pid, action } = msg;
 
   if (action === "join") {
-    if (state.phase !== "LOBBY" && !state.players[pid]) {
-      conn.send({ error: "Игра уже началась, вход закрыт!" });
-      return;
-    }
-    conns[pid] = conn;
+    if (state.phase !== "LOBBY" && !state.players[pid]) return;
     if (!state.players[pid]) {
       const cleanName = String(msg.name || "Игрок").trim().slice(0, 15);
       state.players[pid] = { name: cleanName, score: 0, bet: null, final_ans: "" };
@@ -336,7 +338,8 @@ function handleAction(conn, msg) {
         advanceAfterQuestion(`Неверно, ${pName}. Никто не угадал, переходим дальше.`);
       }
     }
-  } else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
+  }
+  else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
     if (msg.idx >= 0 && msg.idx < state.final_themes.length && state.final_themes.length > 1) {
       const removed = state.final_themes.splice(msg.idx, 1)[0];
       const nextIdx = (state.player_order.indexOf(pid) + 1) % state.player_order.length;
@@ -396,6 +399,7 @@ function handleAction(conn, msg) {
     }
   }
 }
+
 function advanceAfterQuestion(speechText) {
   clearTimer();
   const curRound = pack.rounds[state.round_idx];
@@ -439,7 +443,6 @@ function startFinalReveal() {
   speak(`Вскрываем ответы! Правильный ответ: ${state.final_question.answer}. Игрок ${firstP.name} написал: ${firstP.final_ans}.`);
 }
 
-// --- ТАЙМЕРЫ ---
 function startTimer(seconds, barId, onExpire) {
   clearTimer();
   const bar = document.getElementById(barId);
@@ -464,7 +467,6 @@ function clearTimer() {
   }
 }
 
-// --- КНОПКИ НА ЭКРАНЕ ТВ ---
 document.getElementById("btn-start").onclick = () => {
   if (!state.player_order.length) return;
   state.phase = "BOARD";
@@ -479,7 +481,6 @@ document.getElementById("btn-mute").onclick = (e) => {
   if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
 };
 
-// --- ОТРИСОВКА ЭКРАНА ТВ ---
 function renderTV(board) {
   const screens = ["screen-lobby", "screen-board", "screen-question", "screen-final"];
   let activeScreen = "screen-lobby";
@@ -551,3 +552,5 @@ function renderTV(board) {
     }).join("");
   }
 }
+
+initRoom();
