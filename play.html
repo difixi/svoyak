@@ -46,10 +46,10 @@
       background: #1a2a52; border-color: #2d4580; color: #5c76b8; box-shadow: none; cursor: not-allowed;
     }
 
-    .theme-group { margin-bottom: 14px; }
-    .theme-title { font-weight: 700; color: var(--accent); margin-bottom: 6px; font-size: 1rem; }
-    .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .price-btn { background: #122b6b; color: #fff; border: 1px solid #2d55b8; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 1.05rem; }
+    .theme-group { margin-bottom: 12px; }
+    .theme-title { font-weight: 700; color: var(--accent); margin-bottom: 6px; font-size: 0.95rem; }
+    .price-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .price-btn { background: #122b6b; color: #fff; border: 1px solid #2d55b8; padding: 10px 4px; border-radius: 8px; font-weight: 700; font-size: 0.95rem; }
     .price-btn:disabled { opacity: 0.25; }
 
     .status-text { text-align: center; font-size: 1.2rem; color: #9db4eb; line-height: 1.4; }
@@ -89,7 +89,7 @@
     <div class="status-text" id="ans-prompt">Ваш ход! Назовите ответ вслух.</div>
     <button class="btn" id="btn-reveal">Показать правильный ответ на ТВ</button>
     <div id="judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
-      <div class="status-text">Сверьтесь с экраном ТВ. Вы ответили верно?</div>
+      <div class="status-text">Сверьтесь с экраном ТВ. Ответ верный?</div>
       <button class="btn btn-success" id="btn-yes">Верно (+очки)</button>
       <button class="btn btn-danger" id="btn-no">Неверно (-очки)</button>
     </div>
@@ -114,7 +114,7 @@
     </div>
 
     <div id="final-judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
-      <div class="status-text">Ваш ответ открыт на ТВ! Засчитываем?</div>
+      <div class="status-text">Ответ игрока открыт на ТВ! Засчитываем?</div>
       <button class="btn btn-success" id="btn-f-yes">Засчитать (+ставка)</button>
       <button class="btn btn-danger" id="btn-f-no">Не засчитать (-ставка)</button>
     </div>
@@ -204,6 +204,7 @@
     function renderState(state) {
       const players = state.players || {};
       const blocked = state.blocked_players || [];
+      const votes = state.votes || {};
       const me = players[myId];
       if (!me) return;
 
@@ -254,18 +255,27 @@
           hint.textContent = 'МОЖНО ЖАТЬ!';
         }
       } else if (state.phase === 'ANSWERING' || state.phase === 'SHOW_ANSWER') {
-        if (state.buzzer_winner === myId) {
-          showView('view-answer');
-          const isReveal = state.phase === 'SHOW_ANSWER';
-          document.getElementById('btn-reveal').classList.toggle('hidden', isReveal);
-          document.getElementById('judge-box').classList.toggle('hidden', !isReveal);
-          document.getElementById('ans-prompt').textContent = isReveal
-            ? 'Ответ открыт на ТВ.'
-            : 'Ваш ход! Скажите ответ вслух, затем откройте правильный ответ.';
+        const wName = players[state.buzzer_winner]?.name || 'Игрок';
+        if (state.phase === 'ANSWERING') {
+          if (state.buzzer_winner === myId) {
+            showView('view-answer');
+            document.getElementById('btn-reveal').classList.remove('hidden');
+            document.getElementById('judge-box').classList.add('hidden');
+            document.getElementById('ans-prompt').textContent = 'Ваш ход! Скажите ответ вслух, затем откройте правильный ответ.';
+          } else {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = `Отвечает ${wName}...`;
+          }
         } else {
-          showView('view-wait');
-          const wName = players[state.buzzer_winner]?.name || 'Игрок';
-          document.getElementById('wait-msg').textContent = `Отвечает ${wName}...`;
+          if (votes[myId] !== undefined) {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = 'Ваш голос учтён! Ждём остальных игроков...';
+          } else {
+            showView('view-answer');
+            document.getElementById('btn-reveal').classList.add('hidden');
+            document.getElementById('judge-box').classList.remove('hidden');
+            document.getElementById('ans-prompt').textContent = `Отвечал ${wName}. Ответ правильный?`;
+          }
         }
       } else if (state.phase.startsWith('FINAL_')) {
         showView('view-final');
@@ -307,11 +317,13 @@
             document.getElementById('wait-msg').textContent = 'Ваш ответ отправлен! Ждём окончания таймера...';
           }
         } else if (state.phase === 'FINAL_REVEAL') {
-          if (state.reveal_pid === myId) {
-            document.getElementById('final-judge-box').classList.remove('hidden');
-          } else {
+          const revName = players[state.reveal_pid]?.name || 'Игрок';
+          if (votes[myId] !== undefined) {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = 'Идёт проверка финальных ответов на ТВ...';
+            document.getElementById('wait-msg').textContent = 'Ваш голос учтён! Ждём остальных...';
+          } else {
+            document.getElementById('final-judge-box').classList.remove('hidden');
+            document.querySelector('#final-judge-box .status-text').textContent = `Ответ игрока ${revName} на ТВ! Засчитываем?`;
           }
         }
       } else if (state.phase === 'GAME_OVER') {
