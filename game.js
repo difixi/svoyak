@@ -1,63 +1,28 @@
 const DB_URL = "https://svoyak-a071b-default-rtdb." + "europe-west1.firebasedatabase.app";
-const REMOTE_DB_URL = "https://raw.githubusercontent." + "com/evrog/russian-qa-jeopardy/master/data/questions.json";
+// Открытый зеркальный датасет вопросов на GitHub
+const REMOTE_DB_URL = "https://raw.githubusercontent." + "com/v-v-k/svoya-igra-questions/master/questions.json";
 
-const FALLBACK_PACK = {
-  title: "Резервный пакет",
+const MINIMAL_STUB = {
+  title: "Базовый тест (загрузите .siq или обновите базу)",
   rounds: [
     {
       name: "Раунд 1",
       themes: [
-        { name: "Новогоднее кино", questions: [
-          { price: 100, text: "На какую улицу и в какой город по ошибке улетел Женя Лукашин?", answer: "3-я улица Строителей, Ленинград" },
-          { price: 200, text: "Как звали мальчика, которого семья забыла дома на Рождество в фильме 1990 года?", answer: "Кевин Маккаллистер" },
-          { price: 300, text: "Какую фразу произнёс Ипполит, стоя в пальто под душем?", answer: "О, тёпленькая пошла!" },
-          { price: 400, text: "Сколько месяцев сидело у костра в сказке Самуила Маршака?", answer: "12" },
-          { price: 500, text: "Кто сыграл товарища Огурцова в «Карнавальной ночи»?", answer: "Игорь Ильинский" }
-        ]},
-        { name: "Музыка и хиты", questions: [
-          { price: 100, text: "Как звали вокалиста британской группы Queen?", answer: "Фредди Меркьюри" },
-          { price: 200, text: "Лидером какой группы был Виктор Цой?", answer: "Кино" },
-          { price: 300, text: "Какая шведская группа записала хит «Happy New Year» в 1980 году?", answer: "ABBA" },
-          { price: 400, text: "Кто написал главную музыкальную тему для «Звёздных войн» и «Гарри Поттера»?", answer: "Джон Уильямс" },
-          { price: 500, text: "Сколько белых и чёрных клавиш у стандартного концертного рояля?", answer: "88" }
-        ]},
-        { name: "Праздничный стол", questions: [
-          { price: 100, text: "Какой цитрус в России считается главным запахом Нового года?", answer: "Мандарин" },
-          { price: 200, text: "Какой салат назван в честь французского повара Люсьена?", answer: "Оливье" },
-          { price: 300, text: "Какой овощ является верхним слоем в классической «Сельди под шубой»?", answer: "Свёкла" },
-          { price: 400, text: "Из какой страны родом рождественский кекс штоллен?", answer: "Германия" },
-          { price: 500, text: "В какой стране принято съедать 12 виноградин под бой часов?", answer: "Испания" }
-        ]},
-        { name: "Видеоигры", questions: [
-          { price: 100, text: "Как называется песочница из блоков, созданная Маркусом Перссоном?", answer: "Minecraft" },
-          { price: 200, text: "Какой советский программист придумал игру «Тетрис»?", answer: "Алексей Пажитнов" },
-          { price: 300, text: "Как зовут главную героиню серии игр Tomb Raider?", answer: "Лара Крофт" },
-          { price: 400, text: "Как называется студия, создавшая Half-Life и Steam?", answer: "Valve" },
-          { price: 500, text: "Как звали искусственный интеллект из серии игр Portal?", answer: "GLaDOS" }
-        ]},
-        { name: "Зимняя природа", questions: [
-          { price: 100, text: "Сколько лучей у классической правильной снежинки?", answer: "6" },
-          { price: 200, text: "Какая птица с красной грудкой прилетает в города зимой?", answer: "Снегирь" },
-          { price: 300, text: "На каком материке находится Южный полюс?", answer: "Антарктида" },
-          { price: 400, text: "При какой температуре по Цельсию замерзает пресная вода?", answer: "0 градусов" },
-          { price: 500, text: "Как называется переход льда сразу в газ, минуя жидкое состояние?", answer: "Сублимация" }
+        { name: "Тест", questions: [
+          { price: 100, text: "Загрузите свой пакет .siq в меню выше или нажмите «Обновить вопросы».", answer: "Готово" }
         ]}
       ]
     }
   ],
   final: {
-    name: "Финальный раунд",
+    name: "Финал",
     themes: [
-      { name: "История ёлки", text: "Именно этими плодами украшали первые рождественские ёлки в Европе до стеклянных шаров.", answer: "Яблоки" },
-      { name: "Куранты", text: "Именно столько раз бьют кремлёвские куранты в новогоднюю полночь.", answer: "12" },
-      { name: "Новогодний гимн", text: "Автор слов детской песенки «В лесу родилась ёлочка», написанной в 1903 году.", answer: "Раиса Кудашева" },
-      { name: "География", text: "Самая длинная река в Европе.", answer: "Волга" },
-      { name: "Литература", text: "Автор романа «Мастер и Маргарита».", answer: "Михаил Булгаков" }
+      { name: "Финал", text: "Какая река является самой длинной в Европе?", answer: "Волга" }
     ]
   }
 };
 
-let pack = JSON.parse(JSON.stringify(FALLBACK_PACK));
+let pack = JSON.parse(JSON.stringify(MINIMAL_STUB));
 let cachedRemoteQuestions = null;
 let voiceEnabled = true;
 let roomPin = String(Math.floor(1000 + Math.random() * 9000));
@@ -74,7 +39,7 @@ const state = {
   buzzer_winner: null,
   blocked_players: [],
   votes: {},
-  host_speech: "Добро пожаловать в студию! Сканируйте QR-код или введите PIN с экрана.",
+  host_speech: "Студия готова. Отсканируйте QR-код или введите PIN с экрана.",
   final_themes: [],
   final_question: null,
   reveal_order: [],
@@ -111,19 +76,31 @@ function speak(text, onDone) {
   window.speechSynthesis.speak(utter);
 }
 
-// --- ГЕНЕРАТОР СЛУЧАЙНОЙ ИГРЫ ИЗ ОТКРЫТОЙ БАЗЫ ---
+// --- ЗАГРУЗКА СВЕЖИХ ВОПРОСОВ ИЗ ОТКРЫТОГО API / GITHUB ---
 async function buildRandomOnlinePack(categoryFilter = "classic") {
   const info = document.getElementById("pack-info");
-  info.textContent = "⏳ Подбираем свежие темы из онлайн-базы...";
+  const labels = {
+    newyear: "Новогодняя и зимняя",
+    music: "Музыка, кино и игры",
+    classic: "Классическая эрудиция"
+  };
+
+  info.textContent = "Получение тем из открытой базы...";
 
   try {
     if (!cachedRemoteQuestions) {
-      const res = await fetch(REMOTE_DB_URL);
-      if (!res.ok) throw new Error("База недоступна");
-      cachedRemoteQuestions = await res.json();
+      // Пробуем загрузить с GitHub, если недоступно — берём случайные пакеты из открытого API db.chgk.info
+      try {
+        const res = await fetch(REMOTE_DB_URL);
+        if (!res.ok) throw new Error("GitHub fallback");
+        cachedRemoteQuestions = await res.json();
+      } catch {
+        const chgkRes = await fetch("https://db.chgk." + "info/xml/random/types5/limit80");
+        const xmlText = await chgkRes.text();
+        cachedRemoteQuestions = parseChgkXmlToTopics(xmlText);
+      }
     }
 
-    // Группируем вопросы по темам (берем темы, где ровно или минимум 5 вопросов)
     const byTheme = {};
     for (const item of cachedRemoteQuestions) {
       const tName = (item.topic || item.theme || "").trim();
@@ -139,7 +116,7 @@ async function buildRandomOnlinePack(categoryFilter = "classic") {
       .filter(([name, qs]) => qs.length >= 5 && !played.has(name))
       .map(([name, qs]) => ({ name, questions: qs.slice(0, 5) }));
 
-    if (allThemes.length < 20) {
+    if (allThemes.length < 16) {
       localStorage.removeItem("svoyak_played_themes");
       allThemes = Object.entries(byTheme)
         .filter(([, qs]) => qs.length >= 5)
@@ -152,16 +129,18 @@ async function buildRandomOnlinePack(categoryFilter = "classic") {
       classic: /.*/
     };
     const rx = keywords[categoryFilter] || /.*/;
-    let filtered = allThemes.filter(t => rx.test(t.name));
-    if (filtered.length < 16) filtered = allThemes;
+    const matched = allThemes.filter(t => rx.test(t.name));
+    const others = allThemes.filter(t => !rx.test(t.name));
 
-    // Перемешиваем
-    filtered.sort(() => Math.random() - 0.5);
-    const chosen = filtered.slice(0, 16);
+    const pool = [
+      ...matched.sort(() => Math.random() - 0.5),
+      ...others.sort(() => Math.random() - 0.5)
+    ];
 
-    // Сохраняем выбранные темы, чтобы не повторялись в следующих играх
-    const updatedPlayed = [...played, ...chosen.map(t => t.name)];
-    localStorage.setItem("svoyak_played_themes", JSON.stringify(updatedPlayed.slice(-500)));
+    if (pool.length < 16) throw new Error("Недостаточно тем в ответе");
+
+    const chosen = pool.slice(0, 16);
+    localStorage.setItem("svoyak_played_themes", JSON.stringify([...played, ...chosen.map(t => t.name)].slice(-500)));
 
     const rounds = [0, 1, 2].map(rIdx => {
       const mult = rIdx + 1;
@@ -178,29 +157,34 @@ async function buildRandomOnlinePack(categoryFilter = "classic") {
       };
     });
 
-    const finalPool = chosen.slice(15, 16).concat(filtered.slice(16, 20));
-    const finalThemes = finalPool.slice(0, 5).map(t => ({
+    const finalThemes = pool.slice(15, 20).map(t => ({
       name: t.name,
       text: t.questions[t.questions.length - 1].text,
       answer: t.questions[t.questions.length - 1].answer
     }));
 
-    const labels = {
-      newyear: "🎄 Новогодняя и зимняя (Онлайн-база)",
-      music: "🎵 Музыка, кино и игры (Онлайн-база)",
-      classic: "🧠 Классическая эрудиция (Онлайн-база)"
-    };
-
-    pack = { title: labels[categoryFilter] || "Случайная игра", rounds, final: { name: "Финальный раунд", themes: finalThemes } };
-    info.textContent = "Пакет: " + pack.title;
+    pack = { title: `${labels[categoryFilter]} (Онлайн-база)`, rounds, final: { name: "Финальный раунд", themes: finalThemes } };
+    info.textContent = `Загружено: ${pack.title} — 3 раунда по 5 тем`;
   } catch (e) {
-    pack = JSON.parse(JSON.stringify(FALLBACK_PACK));
-    info.textContent = "Пакет: Резервный (онлайн-база недоступна)";
-    console.warn("Ошибка загрузки онлайн-базы, включён резервный пакет:", e);
+    info.textContent = "Онлайн-база недоступна — загрузите готовый .siq файл выше";
   }
 }
 
+function parseChgkXmlToTopics(xmlStr) {
+  const doc = new DOMParser().parseFromString(xmlStr, "text/xml");
+  const qNodes = Array.from(doc.getElementsByTagName("question"));
+  const result = [];
+  qNodes.forEach((node, i) => {
+    const q = node.getElementsByTagName("Question")[0]?.textContent?.trim();
+    const a = node.getElementsByTagName("Answer")[0]?.textContent?.trim();
+    const topic = node.getElementsByTagName("TourTitle")[0]?.textContent?.trim() || `Тема №${Math.floor(i / 5) + 1}`;
+    if (q && a) result.push({ topic, question: q, answer: a });
+  });
+  return result;
+}
+
 document.getElementById("preset-select").addEventListener("change", async (e) => {
+  cachedRemoteQuestions = null;
   await buildRandomOnlinePack(e.target.value);
   speak("Выбрана тематика: " + pack.title);
 });
@@ -221,7 +205,7 @@ document.getElementById("pack-file").addEventListener("change", async (e) => {
     info.textContent = "Пакет: " + (pack.title || file.name);
     speak("Загружен пакет: " + (pack.title || file.name));
   } catch (err) {
-    info.textContent = "Ошибка чтения файла! Оставлен текущий пакет.";
+    info.textContent = "Ошибка чтения файла. Оставлен текущий пакет.";
     console.error(err);
   }
 });
@@ -316,7 +300,7 @@ async function initRoom() {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(pollActions, 300);
   } catch (e) {
-    document.getElementById("host-speech").textContent = "Ошибка запуска студии! Проверьте интернет.";
+    document.getElementById("host-speech").textContent = "Ошибка запуска студии. Проверьте подключение к сети.";
     console.error(e);
   }
 }
@@ -388,7 +372,7 @@ function handleAction(msg) {
       state.player_order.push(pid);
       if (!state.active_player) state.active_player = pid;
       document.getElementById("btn-start").disabled = false;
-      speak(`К нам присоединился ${cleanName}!`);
+      speak(`К нам присоединился ${cleanName}.`);
     }
     broadcast();
     return;
@@ -416,12 +400,12 @@ function handleAction(msg) {
         startTimer(12, "timer-fill", () => {
           state.phase = "SHOW_ANSWER";
           broadcast();
-          speak(`Время вышло! Правильный ответ: ${state.current_q.answer}`, () => {
+          speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
             setTimeout(() => advanceAfterQuestion("Продолжаем игру. Выбирайте вопрос."), 2500);
           });
         });
         broadcast();
-        speak("Можно жать на кнопку!");
+        speak("Можно отвечать.");
       }
     });
   } else if (action === "buzz" && state.phase === "BUZZING" && !state.blocked_players.includes(pid)) {
@@ -429,12 +413,12 @@ function handleAction(msg) {
     state.buzzer_winner = pid;
     state.phase = "ANSWERING";
     broadcast();
-    speak(`Отвечает ${state.players[pid].name}!`);
+    speak(`Отвечает ${state.players[pid].name}.`);
   } else if (action === "reveal_answer" && state.phase === "ANSWERING" && pid === state.buzzer_winner) {
     state.phase = "SHOW_ANSWER";
     state.votes = {};
     broadcast();
-    speak(`Правильный ответ: ${state.current_q.answer}. Игроки голосуют!`);
+    speak(`Правильный ответ: ${state.current_q.answer}. Игроки голосуют.`);
   } else if (action === "judge" && state.phase === "SHOW_ANSWER" && state.buzzer_winner) {
     state.votes[pid] = Boolean(msg.correct);
     const totalPlayers = state.player_order.length;
@@ -457,7 +441,7 @@ function handleAction(msg) {
     if (isCorrect) {
       state.players[ansPid].score += price;
       state.active_player = ansPid;
-      advanceAfterQuestion(`Большинством голосов засчитано! ${pName}, плюс ${price}. Выбирайте следующий вопрос.`);
+      advanceAfterQuestion(`Засчитано. ${pName}, плюс ${price}. Выбирайте следующий вопрос.`);
     } else {
       state.players[ansPid].score -= price;
       state.blocked_players.push(ansPid);
@@ -467,12 +451,12 @@ function handleAction(msg) {
         startTimer(10, "timer-fill", () => {
           state.phase = "SHOW_ANSWER";
           broadcast();
-          speak(`Время вышло! Правильный ответ: ${state.current_q.answer}`, () => {
+          speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
             setTimeout(() => advanceAfterQuestion("Идём дальше. Выбирайте вопрос."), 2500);
           });
         });
         broadcast();
-        speak(`Ответ не засчитан, ${pName}, минус ${price}. Кто ещё рискнёт?`);
+        speak(`Ответ не засчитан, ${pName}, минус ${price}. Кто ещё ответит?`);
       } else {
         advanceAfterQuestion(`Ответ не засчитан. Никто не угадал, переходим дальше.`);
       }
@@ -488,7 +472,7 @@ function handleAction(msg) {
         state.final_question = state.final_themes[0];
         state.phase = "FINAL_BET";
         broadcast();
-        speak(`Убрана тема ${removed.name}. В финале играет тема: ${state.final_question.name}! Делайте ваши ставки.`);
+        speak(`Убрана тема ${removed.name}. В финале играет тема: ${state.final_question.name}. Делайте ставки.`);
       } else {
         const nextName = state.players[state.active_player].name;
         broadcast();
@@ -502,7 +486,7 @@ function handleAction(msg) {
     if (allBet) {
       state.phase = "FINAL_Q";
       broadcast();
-      speak(`Ставки сделаны! Внимание, финальный вопрос: ${state.final_question.text}`, () => {
+      speak(`Ставки сделаны. Финальный вопрос: ${state.final_question.text}`, () => {
         if (state.phase === "FINAL_Q") {
           startTimer(30, "final-timer-fill", startFinalReveal);
         }
@@ -545,7 +529,7 @@ function handleAction(msg) {
       state.reveal_pid = state.reveal_order[state.reveal_idx];
       const nextP = state.players[state.reveal_pid];
       broadcast();
-      speak(`Ответ игрока ${nextP.name}: ${nextP.final_ans}. Голосуем!`);
+      speak(`Ответ игрока ${nextP.name}: ${nextP.final_ans}. Голосуем.`);
     }
   }
 }
@@ -562,14 +546,14 @@ function advanceAfterQuestion(speechText) {
       state.round_idx += 1;
       state.phase = "BOARD";
       broadcast();
-      speak(`Переходим в ${pack.rounds[state.round_idx].name}!`);
+      speak(`Переходим в ${pack.rounds[state.round_idx].name}.`);
     } else if (pack.final && pack.final.themes && pack.final.themes.length) {
       state.phase = "FINAL_BAN";
       state.final_themes = JSON.parse(JSON.stringify(pack.final.themes));
       state.active_player = [...state.player_order].sort((a, b) => state.players[a].score - state.players[b].score)[0];
       const pName = state.players[state.active_player].name;
       broadcast();
-      speak(`Финальный раунд! ${pName}, уберите первую ненужную тему.`);
+      speak(`Финальный раунд. ${pName}, уберите первую ненужную тему.`);
     } else {
       finishGame();
     }
@@ -588,20 +572,22 @@ function startFinalReveal() {
   state.reveal_pid = state.reveal_order[0];
   const firstP = state.players[state.reveal_pid];
   broadcast();
-  speak(`Вскрываем ответы! Правильный ответ: ${state.final_question.answer}. Игрок ${firstP.name} написал: ${firstP.final_ans}. Голосуем!`);
+  speak(`Вскрываем ответы. Правильный ответ: ${state.final_question.answer}. Игрок ${firstP.name} написал: ${firstP.final_ans}. Голосуем.`);
 }
 
 function finishGame() {
   clearTimer();
   state.phase = "GAME_OVER";
+  state.current_q = null;
+  state.buzzer_winner = null;
   state.reveal_pid = null;
   state.votes = {};
   const sorted = Object.values(state.players).sort((a, b) => b.score - a.score);
   broadcast();
   if (sorted.length) {
-    speak(`Игра окончена! Победитель — ${sorted[0].name} со счётом ${sorted[0].score}!`);
+    speak(`Игра окончена. Победитель — ${sorted[0].name} со счётом ${sorted[0].score}.`);
   } else {
-    speak("Игра завершена!");
+    speak("Игра завершена.");
   }
 }
 
@@ -634,7 +620,7 @@ async function resetNewGame() {
   renderQR();
   await buildRandomOnlinePack(document.getElementById("preset-select").value);
   await broadcast();
-  speak("Новая комната открыта! Подключайтесь по новому PIN-коду.");
+  speak("Новая комната открыта. Подключайтесь по новому PIN-коду.");
 }
 
 function startTimer(seconds, barId, onExpire) {
@@ -665,11 +651,11 @@ document.getElementById("btn-start").onclick = () => {
   state.phase = "BOARD";
   const pName = state.players[state.active_player].name;
   broadcast();
-  speak(`Начинаем игру! ${pName}, выбирайте тему и стоимость.`);
+  speak(`Начинаем игру. ${pName}, выбирайте тему и стоимость.`);
 };
 
 document.getElementById("btn-end-game").onclick = () => {
-  if (state.phase !== "LOBBY" && state.phase !== "GAME_OVER") {
+  if (state.phase !== "GAME_OVER") {
     finishGame();
   }
 };
@@ -680,7 +666,7 @@ document.getElementById("btn-new-game").onclick = () => {
 
 document.getElementById("btn-mute").onclick = (e) => {
   voiceEnabled = !voiceEnabled;
-  e.target.textContent = voiceEnabled ? "🔊 Озвучка: ВКЛ" : "🔇 Озвучка: ВЫКЛ";
+  e.target.textContent = voiceEnabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ";
   if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
 };
 
@@ -701,7 +687,7 @@ function renderTV(board) {
     board.forEach(t => {
       const row = document.createElement("div");
       row.className = "board-row";
-      row.style.gridTemplateColumns = `300px repeat(${t.questions.length}, 1fr)`;
+      row.style.gridTemplateColumns = `320px repeat(${t.questions.length}, 1fr)`;
       row.innerHTML = `<div class="theme-cell">${t.name}</div>` +
         t.questions.map(q => `<div class="price-cell ${q.used ? 'used' : ''}">${q.price}</div>`).join("");
       el.appendChild(row);
@@ -716,7 +702,7 @@ function renderTV(board) {
     const voted = Object.keys(state.votes).length;
     const total = state.player_order.length;
     ansEl.innerHTML = `Ответ: ${state.current_q.answer}` +
-      (state.buzzer_winner ? `<div style="font-size:1.1rem; color:var(--cyan); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
+      (state.buzzer_winner ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
   } else if (activeScreen === "screen-final") {
     const themesEl = document.getElementById("final-themes-list");
     const qTextEl = document.getElementById("final-q-text");
@@ -742,17 +728,19 @@ function renderTV(board) {
       const total = state.player_order.length;
       document.getElementById("final-meta").textContent = `Проверка ответов (${state.reveal_idx + 1} из ${state.reveal_order.length})`;
       qTextEl.textContent = `Правильный ответ: ${state.final_question.answer}`;
-      revBox.innerHTML = `Игрок <b>${p.name}</b>: «${p.final_ans}» (Ставка: ${p.bet})<div style="font-size:1.1rem; color:var(--cyan); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>`;
+      revBox.innerHTML = `Игрок <b>${p.name}</b>: «${p.final_ans}» (Ставка: ${p.bet})<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>`;
     } else if (state.phase === "GAME_OVER") {
       document.getElementById("final-meta").textContent = "Итоги игры";
       const sorted = Object.values(state.players).sort((a, b) => b.score - a.score);
-      revBox.innerHTML = sorted.map((p, i) => `<div>${i + 1}. <b>${p.name}</b> — ${p.score}</div>`).join("");
+      revBox.innerHTML = sorted.length
+        ? sorted.map((p, i) => `<div>${i + 1}. <b>${p.name}</b> — ${p.score}</div>`).join("")
+        : "Игроки не успели набрать очки";
     }
   }
 
   const pBar = document.getElementById("players-bar");
   if (!state.player_order.length) {
-    pBar.innerHTML = `<div style="color:var(--muted); align-self:center;">Ожидание подключения игроков...</div>`;
+    pBar.innerHTML = `<div style="color:var(--muted); align-self:center; font-size:0.95rem;">Ожидание подключения игроков...</div>`;
   } else {
     pBar.innerHTML = state.player_order.map(pid => {
       const p = state.players[pid];
