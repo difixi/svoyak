@@ -3,144 +3,85 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Своя Игра — Пульт игрока</title>
+  <title>Своя Игра — Пульт</title>
   <style>
     :root {
-      --bg-radial: radial-gradient(circle at 50% 15%, #122861 0%, #050a19 80%);
-      --glass: rgba(13, 28, 68, 0.78);
-      --glass-border: rgba(94, 148, 255, 0.3);
-      --gold: #ffcc33;
-      --cyan: #38bdf8;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --danger: #f43f5e;
-      --success: #10b981;
+      --bg: #0E0E10;
+      --surface: #161619;
+      --surface-hover: #1E1E22;
+      --border: #27272A;
+      --accent: #D4A359;
+      --text: #F4F4F5;
+      --muted: #8E8E93;
+      --danger: #D9534F;
+      --success: #3B9E6D;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; }
-    body {
-      background: var(--bg-radial);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      padding: 16px;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; user-select: none; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; padding: 16px; }
 
     .header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: rgba(4, 8, 20, 0.85);
-      backdrop-filter: blur(12px);
-      padding: 14px 18px;
-      border-radius: 16px;
-      border: 1px solid var(--glass-border);
-      margin-bottom: 16px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--surface); padding: 14px 18px; border-radius: 12px;
+      border: 1px solid var(--border); margin-bottom: 16px;
     }
-    .score-badge { color: var(--gold); font-weight: 900; font-size: 1.35rem; text-shadow: 0 0 12px rgba(255, 204, 51, 0.4); }
+    .score-badge { color: var(--accent); font-weight: 700; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 
     .card {
-      background: var(--glass);
-      backdrop-filter: blur(16px);
-      padding: 22px;
-      border-radius: 22px;
-      border: 1px solid var(--glass-border);
-      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      flex: 1;
-      justify-content: center;
+      background: var(--surface); padding: 24px; border-radius: 16px;
+      border: 1px solid var(--border); display: flex; flex-direction: column;
+      gap: 14px; flex: 1; justify-content: center;
     }
 
     input[type="text"], input[type="number"] {
-      width: 100%;
-      padding: 15px;
-      border-radius: 14px;
-      border: 1px solid var(--glass-border);
-      background: rgba(4, 9, 22, 0.85);
-      color: #fff;
-      font-size: 1.15rem;
-      text-align: center;
-      user-select: text;
+      width: 100%; padding: 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 1.1rem; text-align: center; user-select: text;
     }
-    input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 15px rgba(255, 204, 51, 0.25); }
+    input:focus { outline: none; border-color: var(--accent); }
 
     .btn {
-      width: 100%;
-      padding: 16px;
-      border: none;
-      border-radius: 14px;
-      font-size: 1.15rem;
-      font-weight: 800;
-      cursor: pointer;
-      background: linear-gradient(135deg, #ffd43b 0%, #f59f00 100%);
-      color: #090d16;
-      box-shadow: 0 6px 20px rgba(245, 159, 0, 0.35);
-      transition: transform 0.1s;
+      width: 100%; padding: 15px; border: none; border-radius: 8px;
+      font-size: 1.05rem; font-weight: 600; cursor: pointer;
+      background: var(--accent); color: #0E0E10; transition: background 0.15s;
     }
-    .btn:active { transform: scale(0.97); }
-    .btn-success { background: linear-gradient(135deg, #34d399 0%, #059669 100%); color: #fff; box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35); }
-    .btn-danger { background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%); color: #fff; box-shadow: 0 6px 20px rgba(244, 63, 94, 0.35); }
+    .btn:active { background: #E0B26B; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
 
     .buzz-btn {
-      flex: 1;
-      width: 100%;
-      min-height: 270px;
-      border-radius: 28px;
-      border: 3px solid #fda4af;
-      background: radial-gradient(circle at 35% 30%, #ff5c7c 0%, #e11d48 65%, #9f1239 100%);
-      color: #fff;
-      font-size: 2.2rem;
-      font-weight: 900;
-      letter-spacing: 3px;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.4);
-      box-shadow: 0 14px 35px rgba(225, 29, 72, 0.55), inset 0 2px 6px rgba(255,255,255,0.35);
-      cursor: pointer;
-      transition: transform 0.08s;
+      flex: 1; width: 100%; min-height: 270px; border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.12); background: var(--danger);
+      color: #fff; font-size: 1.9rem; font-weight: 700; letter-spacing: 2px;
+      cursor: pointer; transition: opacity 0.15s, transform 0.08s;
     }
-    .buzz-btn:active:not(:disabled) { transform: scale(0.95); }
-    .buzz-btn:disabled {
-      background: rgba(15, 28, 64, 0.6);
-      border-color: rgba(94, 148, 255, 0.18);
-      color: #475569;
-      text-shadow: none;
-      box-shadow: none;
-      cursor: not-allowed;
-    }
+    .buzz-btn:active:not(:disabled) { transform: scale(0.98); }
+    .buzz-btn:disabled { background: var(--bg); border-color: var(--border); color: var(--muted); cursor: not-allowed; }
 
-    .theme-group { margin-bottom: 12px; }
-    .theme-title { font-weight: 700; color: var(--cyan); margin-bottom: 6px; font-size: 0.95rem; }
+    .theme-group { margin-bottom: 14px; }
+    .theme-title { font-weight: 500; color: var(--muted); margin-bottom: 6px; font-size: 0.9rem; }
     .price-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .price-btn {
-      background: linear-gradient(180deg, #173480, #0d1e4d);
-      color: var(--gold);
-      border: 1px solid var(--glass-border);
-      padding: 11px 2px;
-      border-radius: 10px;
-      font-weight: 800;
-      font-size: 0.95rem;
+      background: var(--bg); color: var(--accent); border: 1px solid var(--border);
+      padding: 11px 2px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; font-variant-numeric: tabular-nums;
     }
-    .price-btn:disabled { opacity: 0.2; color: var(--muted); }
+    .price-btn:disabled { opacity: 0.25; color: var(--muted); }
 
-    .status-text { text-align: center; font-size: 1.2rem; color: #cbd5e1; line-height: 1.45; }
+    .status-text { text-align: center; font-size: 1.1rem; color: var(--muted); line-height: 1.45; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
   <div class="header hidden" id="player-header">
-    <div id="p-name" style="font-weight:800; font-size:1.1rem;">Игрок</div>
+    <div id="p-name" style="font-weight:600; font-size:1.05rem;">Игрок</div>
     <div class="score-badge" id="p-score">0</div>
   </div>
 
   <div class="card" id="view-login">
-    <h2 style="text-align:center; font-size:1.7rem; background:linear-gradient(90deg,#fff,var(--cyan)); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Вход в Свою Игру</h2>
+    <h2 style="text-align:center; font-size:1.5rem; font-weight:600; margin-bottom:4px;">Вход в игру</h2>
     <input type="text" id="inp-pin" placeholder="PIN комнаты (4 цифры)" maxlength="4" inputmode="numeric">
     <input type="text" id="inp-name" placeholder="Ваше имя" maxlength="15">
-    <button class="btn" id="btn-connect">Войти в игру</button>
-    <div id="login-error" style="color:#fb7185; text-align:center; font-size:0.95rem;"></div>
+    <button class="btn" id="btn-connect">Войти</button>
+    <div id="login-error" style="color:var(--danger); text-align:center; font-size:0.9rem;"></div>
   </div>
 
   <div class="card hidden" id="view-wait">
@@ -148,19 +89,19 @@
   </div>
 
   <div class="card hidden" id="view-pick" style="justify-content:flex-start; overflow-y:auto;">
-    <div style="text-align:center; font-weight:800; color:var(--gold); margin-bottom:8px;">Выберите тему и стоимость:</div>
+    <div style="text-align:center; font-weight:600; color:var(--text); margin-bottom:10px; font-size:1rem;">Выберите тему и стоимость</div>
     <div id="pick-list"></div>
   </div>
 
   <div class="card hidden" id="view-buzz">
     <div class="status-text" id="buzz-hint" style="margin-bottom:10px;">Слушайте вопрос...</div>
-    <button class="buzz-btn" id="btn-buzz" disabled>ЖМИ!</button>
+    <button class="buzz-btn" id="btn-buzz" disabled>ОТВЕТИТЬ</button>
   </div>
 
   <div class="card hidden" id="view-answer">
-    <div class="status-text" id="ans-prompt">Ваш ход! Назовите ответ вслух.</div>
-    <button class="btn" id="btn-reveal">Показать правильный ответ на ТВ</button>
-    <div id="judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
+    <div class="status-text" id="ans-prompt">Ваш ход. Назовите ответ вслух.</div>
+    <button class="btn" id="btn-reveal">Показать правильный ответ</button>
+    <div id="judge-box" class="hidden" style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
       <div class="status-text">Сверьтесь с экраном ТВ. Ответ верный?</div>
       <button class="btn btn-success" id="btn-yes">Верно (+очки)</button>
       <button class="btn btn-danger" id="btn-no">Неверно (-очки)</button>
@@ -169,7 +110,7 @@
 
   <div class="card hidden" id="view-final">
     <div id="final-ban-box" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
-      <div class="status-text">Уберите одну ненужную тему:</div>
+      <div class="status-text">Уберите одну тему:</div>
       <div id="final-ban-list" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
@@ -180,13 +121,13 @@
     </div>
 
     <div id="final-write-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
-      <div class="status-text">Введите ваш финальный ответ:</div>
+      <div class="status-text">Введите финальный ответ:</div>
       <input type="text" id="inp-final-ans" placeholder="Ваш ответ...">
       <button class="btn btn-success" id="btn-final-submit">Отправить ответ</button>
     </div>
 
-    <div id="final-judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
-      <div class="status-text">Ответ игрока открыт на ТВ! Засчитываем?</div>
+    <div id="final-judge-box" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="status-text">Ответ игрока открыт на ТВ. Засчитываем?</div>
       <button class="btn btn-success" id="btn-f-yes">Засчитать (+ставка)</button>
       <button class="btn btn-danger" id="btn-f-no">Не засчитать (-ставка)</button>
     </div>
@@ -227,17 +168,17 @@
         err.textContent = 'Введите 4-значный PIN с экрана ТВ';
         return;
       }
-      err.textContent = 'Проверка комнаты...';
+      err.textContent = 'Подключение...';
 
       try {
         const res = await fetch(`${DB_URL}/rooms/${pin}/state.json`);
         const st = await res.json();
         if (!st) {
-          err.textContent = 'Комната не найдена. Проверьте PIN на экране ТВ.';
+          err.textContent = 'Комната не найдена. Проверьте PIN.';
           return;
         }
         if (st.phase !== 'LOBBY' && !(st.players && st.players[myId])) {
-          err.textContent = 'Игра уже началась, вход закрыт!';
+          err.textContent = 'Игра уже началась, вход закрыт.';
           return;
         }
         roomPin = pin;
@@ -284,7 +225,7 @@
         if (state.phase === 'LOBBY') {
           showView('view-login');
           document.getElementById('player-header').classList.add('hidden');
-          document.getElementById('login-error').textContent = 'Начата новая игра! Войдите заново.';
+          document.getElementById('login-error').textContent = 'Открыта новая игра. Войдите заново.';
         }
         return;
       }
@@ -293,7 +234,7 @@
 
       if (state.phase === 'LOBBY') {
         showView('view-wait');
-        document.getElementById('wait-msg').textContent = 'Вы в игре! Ожидаем старта на экране ТВ...';
+        document.getElementById('wait-msg').textContent = 'Вы в игре. Ожидаем старта на экране ТВ...';
       } else if (state.phase === 'BOARD') {
         if (state.active_player === myId) {
           showView('view-pick');
@@ -330,10 +271,10 @@
           hint.textContent = 'Вы уже отвечали на этот вопрос.';
         } else if (state.phase === 'READING') {
           btn.disabled = true;
-          hint.textContent = 'Ведущий читает вопрос... Приготовьтесь!';
+          hint.textContent = 'Ведущий читает вопрос...';
         } else {
           btn.disabled = false;
-          hint.textContent = 'МОЖНО ЖАТЬ!';
+          hint.textContent = 'Можно отвечать';
         }
       } else if (state.phase === 'ANSWERING' || state.phase === 'SHOW_ANSWER') {
         const wName = players[state.buzzer_winner]?.name || 'Игрок';
@@ -342,7 +283,7 @@
             showView('view-answer');
             document.getElementById('btn-reveal').classList.remove('hidden');
             document.getElementById('judge-box').classList.add('hidden');
-            document.getElementById('ans-prompt').textContent = 'Ваш ход! Скажите ответ вслух, затем откройте правильный ответ.';
+            document.getElementById('ans-prompt').textContent = 'Ваш ход. Назовите ответ вслух, затем откройте правильный ответ.';
           } else {
             showView('view-wait');
             document.getElementById('wait-msg').textContent = `Отвечает ${wName}...`;
@@ -350,7 +291,7 @@
         } else {
           if (votes[myId] !== undefined) {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = 'Ваш голос учтён! Ждём остальных игроков...';
+            document.getElementById('wait-msg').textContent = 'Голос учтён. Ожидаем остальных игроков...';
           } else {
             showView('view-answer');
             document.getElementById('btn-reveal').classList.add('hidden');
@@ -388,29 +329,30 @@
             document.getElementById('bet-hint').textContent = `Ваша ставка (от 1 до ${maxBet}):`;
           } else {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = `Ставка ${me.bet} принята! Ждём остальных...`;
+            document.getElementById('wait-msg').textContent = `Ставка ${me.bet} принята. Ждём остальных...`;
           }
         } else if (state.phase === 'FINAL_Q') {
           if (!me.final_ans) {
             document.getElementById('final-write-box').classList.remove('hidden');
           } else {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = 'Ваш ответ отправлен! Ждём окончания таймера...';
+            document.getElementById('wait-msg').textContent = 'Ответ отправлен. Ждём окончания таймера...';
           }
         } else if (state.phase === 'FINAL_REVEAL') {
           const revName = players[state.reveal_pid]?.name || 'Игрок';
           if (votes[myId] !== undefined) {
             showView('view-wait');
-            document.getElementById('wait-msg').textContent = 'Ваш голос учтён! Ждём остальных...';
+            document.getElementById('wait-msg').textContent = 'Голос учтён. Ожидаем остальных...';
           } else {
             document.getElementById('final-judge-box').classList.remove('hidden');
-            document.querySelector('#final-judge-box .status-text').textContent = `Ответ игрока ${revName} на ТВ! Засчитываем?`;
+            document.querySelector('#final-judge-box .status-text').textContent = `Ответ игрока ${revName} на ТВ. Засчитываем?`;
           }
         }
       } else if (state.phase === 'GAME_OVER') {
         showView('view-wait');
-        document.getElementById('wait-msg').textContent = `Игра окончена! Ваш итоговый счёт: ${me.score}`;
+        document.getElementById('wait-msg').textContent = `Игра окончена. Итоговый счёт: ${me.score}`;
       }
     }
   </script>
 </body>
+</html>
