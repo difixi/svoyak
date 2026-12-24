@@ -99,7 +99,9 @@
     .pin-card small { color: var(--muted); font-weight: 600; letter-spacing: 1.5px; font-size: 0.68rem; display: block; margin-bottom: 2px; }
     .pin-code { font-size: 1.85rem; font-weight: 700; color: var(--accent); letter-spacing: 4px; font-variant-numeric: tabular-nums; }
 
-    .controls-col { display: flex; flex-direction: column; gap: 6px; }
+    .controls-col { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .controls-col .btn { white-space: nowrap; }
+
 
     /* Рабочая зона */
     .main-area {
