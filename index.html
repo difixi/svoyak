@@ -3,144 +3,315 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Своя Игра — Экран ТВ</title>
-  <script src="https://unpkg.com"></script>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://cloudflare.com"></script>
+  <title>Своя Игра — Телестудия</title>
   <style>
     :root {
-      --bg: #071330;
-      --panel: #0d2154;
-      --accent: #f5b700;
-      --text: #ffffff;
-      --danger: #e63946;
-      --success: #2a9d8f;
+      --bg-dark: #040814;
+      --bg-radial: radial-gradient(circle at 50% 25%, #11265c 0%, #050a19 75%);
+      --glass: rgba(13, 28, 68, 0.72);
+      --glass-border: rgba(94, 148, 255, 0.28);
+      --gold: #ffcc33;
+      --gold-glow: 0 0 18px rgba(255, 204, 51, 0.45);
+      --cyan: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #f43f5e;
+      --success: #10b981;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-    
-    /* Верхняя панель: ведущий + речь + PIN */
-    .top-bar { display: flex; align-items: center; gap: 20px; padding: 14px 24px; background: #040b1d; border-bottom: 2px solid #1b3b8c; height: 150px; }
-    .host-box { width: 110px; height: 120px; background: #122b6b; border-radius: 14px; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .speech-bubble { flex: 1; background: var(--panel); padding: 16px 22px; border-radius: 14px; border-left: 5px solid var(--accent); font-size: 1.35rem; line-height: 1.35; max-height: 120px; overflow-y: auto; }
-    .pin-card { background: #122b6b; padding: 10px 18px; border-radius: 12px; text-align: center; border: 1px solid #2d55b8; }
-    .pin-card small { color: #9db4eb; display: block; font-size: 0.85rem; }
-    .pin-code { font-size: 2.2rem; font-weight: 800; color: var(--accent); letter-spacing: 4px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      background: var(--bg-radial);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
-    /* Основная рабочая область */
-    .main-area { flex: 1; padding: 20px 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
-    
+    /* Верхняя студийная панель */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 14px 28px;
+      background: rgba(4, 8, 20, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--glass-border);
+      height: 144px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+    }
+    .host-box {
+      width: 106px;
+      height: 114px;
+      background: linear-gradient(145deg, #163172, #0b193d);
+      border-radius: 18px;
+      border: 2px solid var(--gold);
+      box-shadow: var(--gold-glow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .speech-bubble {
+      flex: 1;
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      padding: 16px 24px;
+      border-radius: 18px;
+      border: 1px solid var(--glass-border);
+      border-left: 5px solid var(--gold);
+      font-size: 1.3rem;
+      line-height: 1.4;
+      max-height: 114px;
+      overflow-y: auto;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+    .pin-card {
+      background: linear-gradient(145deg, #132a63, #091536);
+      padding: 10px 20px;
+      border-radius: 16px;
+      text-align: center;
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    .pin-card small { color: var(--cyan); font-weight: 700; letter-spacing: 1.5px; font-size: 0.75rem; display: block; margin-bottom: 2px; }
+    .pin-code { font-size: 2.2rem; font-weight: 900; color: var(--gold); letter-spacing: 5px; text-shadow: var(--gold-glow); }
+
+    /* Рабочая зона */
+    .main-area { flex: 1; padding: 18px 28px; display: flex; flex-direction: column; justify-content: center; align-items: center; overflow: hidden; }
+
     /* Лобби */
-    .lobby { display: flex; gap: 40px; align-items: center; background: var(--panel); padding: 30px 40px; border-radius: 20px; border: 2px solid #1f449c; max-width: 900px; width: 100%; }
-    #qrcode { background: #fff; padding: 12px; border-radius: 12px; }
-    .lobby-controls { flex: 1; display: flex; flex-direction: column; gap: 14px; }
-    .btn { background: var(--accent); color: #000; border: none; padding: 12px 22px; font-size: 1.1rem; font-weight: 700; border-radius: 10px; cursor: pointer; transition: 0.15s; }
-    .btn:hover { filter: brightness(1.1); }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-secondary { background: #1f449c; color: #fff; }
-    input[type="file"] { background: #071330; padding: 10px; border-radius: 8px; border: 1px solid #2d55b8; color: #fff; }
+    .lobby {
+      display: flex;
+      gap: 36px;
+      align-items: center;
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      padding: 32px 42px;
+      border-radius: 26px;
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      max-width: 960px;
+      width: 100%;
+    }
+    #qrcode {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 18px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    }
+    .lobby-controls { flex: 1; display: flex; flex-direction: column; gap: 12px; }
+    .lobby-controls h2 { font-size: 1.8rem; background: linear-gradient(90deg, #fff, var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 
-    /* Табло */
+    select, input[type="file"] {
+      background: rgba(4, 10, 26, 0.8);
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+    }
+    select:focus { border-color: var(--gold); }
+
+    .btn {
+      background: linear-gradient(135deg, #ffd43b 0%, #f59f00 100%);
+      color: #090d16;
+      border: none;
+      padding: 12px 22px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(245, 159, 0, 0.35);
+      transition: transform 0.15s, filter 0.15s;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; }
+    .btn-secondary {
+      background: rgba(30, 58, 138, 0.65);
+      color: #e2e8f0;
+      border: 1px solid var(--glass-border);
+      box-shadow: none;
+    }
+
+    /* Игровое табло */
+    .board-header {
+      width: 100%;
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
     .board { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 8px; }
-    .board-row { flex: 1; display: grid; grid-template-columns: 280px repeat(5, 1fr); gap: 8px; }
-    .theme-cell { background: #102a6b; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; font-weight: 700; font-size: 1.15rem; border-radius: 8px; border: 1px solid #284ea8; }
-    .price-cell { background: #0d2154; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 800; color: var(--accent); border-radius: 8px; border: 1px solid #284ea8; }
-    .price-cell.used { background: #060f26; color: transparent; border-color: #0e1d45; }
+    .board-row { flex: 1; display: grid; grid-template-columns: 300px repeat(5, 1fr); gap: 8px; }
+    .theme-cell {
+      background: linear-gradient(135deg, rgba(23, 52, 128, 0.85), rgba(11, 26, 68, 0.9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+    .price-cell {
+      background: linear-gradient(180deg, rgba(16, 38, 96, 0.8), rgba(8, 20, 54, 0.9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: var(--gold);
+      text-shadow: 0 2px 10px rgba(255, 204, 51, 0.3);
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      transition: 0.25s;
+    }
+    .price-cell.used {
+      background: rgba(4, 9, 22, 0.45);
+      color: transparent;
+      text-shadow: none;
+      border-color: rgba(255,255,255,0.04);
+    }
 
     /* Карточка вопроса */
-    .question-screen { width: 100%; max-width: 1000px; background: var(--panel); padding: 40px; border-radius: 20px; border: 3px solid #284ea8; text-align: center; display: flex; flex-direction: column; gap: 24px; transition: border-color 0.2s; }
-    .question-screen.buzz-open { border-color: var(--success); box-shadow: 0 0 30px rgba(42, 157, 143, 0.4); }
-    .q-meta { color: var(--accent); font-size: 1.3rem; font-weight: 700; text-transform: uppercase; }
-    .q-text { font-size: 2.1rem; line-height: 1.4; }
-    .q-answer { font-size: 1.9rem; color: #7ae582; font-weight: 700; padding-top: 15px; border-top: 1px solid #284ea8; }
-    .timer-bar { height: 10px; background: #071330; border-radius: 5px; overflow: hidden; }
-    .timer-fill { height: 100%; background: var(--accent); width: 100%; transition: width 0.2s linear; }
+    .question-screen {
+      width: 100%;
+      max-width: 1040px;
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      padding: 42px 48px;
+      border-radius: 26px;
+      border: 2px solid var(--glass-border);
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .question-screen.buzz-open {
+      border-color: var(--success);
+      box-shadow: 0 0 45px rgba(16, 185, 129, 0.45);
+    }
+    .q-meta { color: var(--cyan); font-size: 1.25rem; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+    .q-text { font-size: 2.15rem; font-weight: 600; line-height: 1.4; }
+    .q-answer { font-size: 1.9rem; color: #34d399; font-weight: 800; padding-top: 18px; border-top: 1px solid var(--glass-border); }
+    .timer-bar { height: 10px; background: rgba(4, 9, 24, 0.9); border-radius: 99px; overflow: hidden; }
+    .timer-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--gold)); width: 100%; transition: width 0.15s linear; }
 
     /* Финал */
-    .final-themes { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
-    .final-theme-card { background: #102a6b; padding: 20px 32px; border-radius: 12px; font-size: 1.5rem; font-weight: 700; border: 2px solid var(--accent); }
+    .final-themes { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+    .final-theme-card {
+      background: linear-gradient(135deg, #173480, #0d1e4d);
+      padding: 18px 28px;
+      border-radius: 14px;
+      font-size: 1.35rem;
+      font-weight: 700;
+      border: 1px solid var(--gold);
+      box-shadow: var(--gold-glow);
+    }
 
     /* Нижняя панель игроков */
-    .players-bar { display: flex; justify-content: center; gap: 16px; padding: 12px 24px; background: #040b1d; border-top: 2px solid #1b3b8c; min-height: 95px; }
-    .player-card { background: var(--panel); padding: 10px 22px; border-radius: 12px; border: 2px solid #284ea8; min-width: 160px; text-align: center; transition: 0.2s; }
-    .player-card.active { border-color: var(--accent); }
-    .player-card.answering { border-color: var(--success); background: #123d38; transform: scale(1.06); }
-    .player-name { font-size: 1.1rem; font-weight: 600; }
-    .player-score { font-size: 1.6rem; font-weight: 800; color: var(--accent); }
-
-    /* Анимация рта ведущего */
-    @keyframes talk {
-      0%, 100% { ry: 2; }
-      50% { ry: 8; }
+    .players-bar {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      padding: 12px 28px;
+      background: rgba(4, 8, 20, 0.88);
+      border-top: 1px solid var(--glass-border);
+      min-height: 92px;
     }
+    .player-card {
+      background: var(--glass);
+      padding: 10px 24px;
+      border-radius: 16px;
+      border: 2px solid var(--glass-border);
+      min-width: 165px;
+      text-align: center;
+      transition: 0.25s;
+    }
+    .player-card.active { border-color: var(--gold); box-shadow: var(--gold-glow); }
+    .player-card.answering { border-color: var(--success); background: rgba(16, 185, 129, 0.2); transform: translateY(-4px) scale(1.04); }
+    .player-name { font-size: 1.05rem; font-weight: 700; color: #e2e8f0; }
+    .player-score { font-size: 1.6rem; font-weight: 900; color: var(--gold); }
+
+    @keyframes talk { 0%, 100% { ry: 2; } 50% { ry: 8; } }
     .talking #host-mouth { animation: talk 0.22s infinite; }
     .hidden { display: none !important; }
   </style>
 </head>
 <body>
 
-  <!-- Верхняя панель с нарисованным ведущим -->
   <div class="top-bar">
     <div class="host-box" id="host-avatar">
-      <svg width="90" height="105" viewBox="0 0 100 115">
-        <!-- Пиджак и рубашка -->
-        <path d="M15 115 C15 85, 85 85, 85 115 Z" fill="#1d3557"/>
+      <svg width="88" height="102" viewBox="0 0 100 115">
+        <path d="M15 115 C15 85, 85 85, 85 115 Z" fill="#1e293b"/>
         <polygon points="42,88 58,88 50,115" fill="#ffffff"/>
-        <polygon points="47,92 53,92 50,110" fill="#e63946"/>
-        <!-- Голова -->
+        <polygon points="47,92 53,92 50,110" fill="#f43f5e"/>
         <rect x="30" y="25" width="40" height="52" rx="18" fill="#f4cbb2"/>
-        <!-- Волосы -->
-        <path d="M28 42 C25 18, 75 18, 72 42 C68 30, 32 30, 28 42 Z" fill="#2b2d42"/>
-        <!-- Очки -->
-        <rect x="33" y="42" width="14" height="10" rx="3" fill="none" stroke="#111" stroke-width="2.5"/>
-        <rect x="53" y="42" width="14" height="10" rx="3" fill="none" stroke="#111" stroke-width="2.5"/>
-        <line x1="47" y1="47" x2="53" y2="47" stroke="#111" stroke-width="2.5"/>
-        <!-- Глаза -->
-        <circle cx="40" cy="47" r="2" fill="#111"/>
-        <circle cx="60" cy="47" r="2" fill="#111"/>
-        <!-- Брови -->
-        <line id="brow-l" x1="34" y1="38" x2="46" y2="38" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round"/>
-        <line id="brow-r" x1="54" y1="38" x2="66" y2="38" stroke="#2b2d42" stroke-width="2.5" stroke-linecap="round"/>
-        <!-- Рот -->
+        <path d="M28 42 C25 18, 75 18, 72 42 C68 30, 32 30, 28 42 Z" fill="#0f172a"/>
+        <rect x="33" y="42" width="14" height="10" rx="3" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+        <rect x="53" y="42" width="14" height="10" rx="3" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+        <line x1="47" y1="47" x2="53" y2="47" stroke="#0f172a" stroke-width="2.5"/>
+        <circle cx="40" cy="47" r="2" fill="#0f172a"/>
+        <circle cx="60" cy="47" r="2" fill="#0f172a"/>
+        <line x1="34" y1="38" x2="46" y2="38" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="54" y1="38" x2="66" y2="38" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>
         <ellipse id="host-mouth" cx="50" cy="64" rx="7" ry="2.5" fill="#9e2a2b"/>
       </svg>
     </div>
 
-    <div class="speech-bubble" id="host-speech">Инициализация комнаты...</div>
+    <div class="speech-bubble" id="host-speech">Инициализация студии...</div>
 
     <div class="pin-card">
       <small>PIN КОМНАТЫ</small>
       <div class="pin-code" id="room-pin">----</div>
     </div>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-      <button class="btn btn-secondary" id="btn-end-game" style="padding:10px 14px; font-size:0.95rem;">🏁 Завершить</button>
-      <button class="btn" id="btn-new-game" style="padding:10px 14px; font-size:0.95rem;">🔄 Новая игра</button>
-    </div>
 
+    <div style="display:flex; flex-direction:column; gap:8px;">
+      <button class="btn btn-secondary" id="btn-end-game" style="padding:9px 14px; font-size:0.9rem;">🏁 Завершить</button>
+      <button class="btn" id="btn-new-game" style="padding:9px 14px; font-size:0.9rem;">🔄 Новая игра</button>
+    </div>
   </div>
 
-  <!-- Центральная зона -->
   <div class="main-area">
-    <!-- Экран Лобби -->
     <div class="lobby" id="screen-lobby">
       <div id="qrcode"></div>
       <div class="lobby-controls">
         <h2>Подключение игроков</h2>
-        <p style="color:#9db4eb">Отсканируйте QR-код или откройте <b>play.html</b> и введите PIN.</p>
-        <label style="font-size:0.9rem; color:#9db4eb">Загрузить свой пакет (.siq или .json):</label>
+        <p style="color:var(--muted); font-size:0.98rem;">Отсканируйте QR-код камерой телефона или введите PIN на странице <b>play.html</b>.</p>
+
+        <label style="font-size:0.88rem; color:var(--cyan); font-weight:700;">Выберите встроенную тематику (3 раунда + финал):</label>
+        <select id="preset-select">
+          <option value="newyear">🎄 Новогодняя и зимняя</option>
+          <option value="music">🎵 Музыка, кино и игры</option>
+          <option value="classic">🧠 Классическая эрудиция</option>
+        </select>
+
+        <label style="font-size:0.88rem; color:var(--muted);">Или загрузите свой пакет (.siq / .json):</label>
         <input type="file" id="pack-file" accept=".siq,.json">
-        <div id="pack-info" style="color: var(--accent); font-weight: 600;">Пакет: Демо-игра (встроенный)</div>
-        <div style="display:flex; gap:12px; margin-top:8px;">
+        <div id="pack-info" style="color: var(--gold); font-weight: 700; font-size:0.95rem;">Пакет: 🎄 Новогодняя и зимняя</div>
+
+        <div style="display:flex; gap:12px; margin-top:4px;">
           <button class="btn" id="btn-start" disabled>Начать игру</button>
           <button class="btn btn-secondary" id="btn-mute">🔊 Озвучка: ВКЛ</button>
         </div>
       </div>
     </div>
 
-    <!-- Экран Табло -->
-    <div class="board hidden" id="screen-board"></div>
+    <div id="screen-board-wrap" class="hidden" style="width:100%; height:100%; display:flex; flex-direction:column;">
+      <div class="board-header" id="round-title">Раунд 1</div>
+      <div class="board" id="screen-board"></div>
+    </div>
 
-    <!-- Экран Вопроса -->
     <div class="question-screen hidden" id="screen-question">
       <div class="q-meta" id="q-meta">Тема — 100</div>
       <div class="q-text" id="q-text">Текст вопроса</div>
@@ -148,7 +319,6 @@
       <div class="q-answer hidden" id="q-answer">Правильный ответ</div>
     </div>
 
-    <!-- Экран Финала -->
     <div class="question-screen hidden" id="screen-final">
       <div class="q-meta" id="final-meta">Финальный раунд</div>
       <div class="final-themes" id="final-themes-list"></div>
@@ -158,9 +328,8 @@
     </div>
   </div>
 
-  <!-- Нижняя панель с игроками -->
   <div class="players-bar" id="players-bar">
-    <div style="color:#9db4eb; align-self:center;">Ожидание игроков...</div>
+    <div style="color:var(--muted); align-self:center;">Ожидание подключения игроков...</div>
   </div>
 
   <script src="game.js"></script>
