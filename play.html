@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Своя Игра — Пульт игрока</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    :root {
+      --bg: #071330;
+      --panel: #0d2154;
+      --accent: #f5b700;
+      --text: #ffffff;
+      --danger: #e63946;
+      --success: #2a9d8f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; padding: 16px; }
+    
+    .header { display: flex; justify-content: space-between; align-items: center; background: #040b1d; padding: 12px 16px; border-radius: 12px; border: 1px solid #1b3b8c; margin-bottom: 16px; }
+    .score-badge { color: var(--accent); font-weight: 800; font-size: 1.25rem; }
+
+    .card { background: var(--panel); padding: 20px; border-radius: 16px; border: 1px solid #284ea8; display: flex; flex-direction: column; gap: 14px; flex: 1; justify-content: center; }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 14px; border-radius: 10px; border: 2px solid #2d55b8;
+      background: #040b1d; color: #fff; font-size: 1.15rem; text-align: center; user-select: text;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    .btn {
+      width: 100%; padding: 16px; border: none; border-radius: 12px;
+      font-size: 1.15rem; font-weight: 700; cursor: pointer; background: var(--accent); color: #000;
+      transition: transform 0.1s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+
+    .buzz-btn {
+      flex: 1; width: 100%; min-height: 260px; border-radius: 24px; border: 4px solid #ff758f;
+      background: radial-gradient(circle, #ff4d6d 0%, #c9184a 100%);
+      color: #fff; font-size: 2rem; font-weight: 900; letter-spacing: 2px;
+      box-shadow: 0 10px 30px rgba(230, 57, 70, 0.5); cursor: pointer;
+    }
+    .buzz-btn:active { transform: scale(0.96); }
+    .buzz-btn:disabled {
+      background: #1a2a52; border-color: #2d4580; color: #5c76b8; box-shadow: none; cursor: not-allowed;
+    }
+
+    .theme-group { margin-bottom: 14px; }
+    .theme-title { font-weight: 700; color: var(--accent); margin-bottom: 6px; font-size: 1rem; }
+    .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .price-btn { background: #122b6b; color: #fff; border: 1px solid #2d55b8; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 1.05rem; }
+    .price-btn:disabled { opacity: 0.25; }
+
+    .status-text { text-align: center; font-size: 1.2rem; color: #9db4eb; line-height: 1.4; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="header hidden" id="player-header">
+    <div id="p-name" style="font-weight:700;">Игрок</div>
+    <div class="score-badge" id="p-score">0</div>
+  </div>
+
+  <div class="card" id="view-login">
+    <h2 style="text-align:center;">Вход в Свою Игру</h2>
+    <input type="text" id="inp-pin" placeholder="PIN комнаты (4 цифры)" maxlength="4" inputmode="numeric">
+    <input type="text" id="inp-name" placeholder="Ваше имя" maxlength="15">
+    <button class="btn" id="btn-connect">Войти в игру</button>
+    <div id="login-error" style="color:#ff758f; text-align:center; font-size:0.95rem;"></div>
+  </div>
+
+  <div class="card hidden" id="view-wait">
+    <div class="status-text" id="wait-msg">Ожидаем начала игры на экране ТВ...</div>
+  </div>
+
+  <div class="card hidden" id="view-pick" style="justify-content:flex-start; overflow-y:auto;">
+    <div style="text-align:center; font-weight:700; margin-bottom:8px;">Выберите тему и стоимость:</div>
+    <div id="pick-list"></div>
+  </div>
+
+  <div class="card hidden" id="view-buzz">
+    <div class="status-text" id="buzz-hint" style="margin-bottom:10px;">Слушайте вопрос...</div>
+    <button class="buzz-btn" id="btn-buzz" disabled>ЖМИ!</button>
+  </div>
+
+  <div class="card hidden" id="view-answer">
+    <div class="status-text" id="ans-prompt">Ваш ход! Назовите ответ вслух.</div>
+    <button class="btn" id="btn-reveal">Показать правильный ответ на ТВ</button>
+    <div id="judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
+      <div class="status-text">Сверьтесь с экраном ТВ. Вы ответили верно?</div>
+      <button class="btn btn-success" id="btn-yes">Верно (+очки)</button>
+      <button class="btn btn-danger" id="btn-no">Неверно (-очки)</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="view-final">
+    <div id="final-ban-box" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="status-text">Уберите одну ненужную тему:</div>
+      <div id="final-ban-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <div id="final-bet-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="status-text" id="bet-hint">Сделайте вашу ставку:</div>
+      <input type="number" id="inp-bet" min="1" placeholder="Сумма ставки">
+      <button class="btn" id="btn-bet">Подтвердить ставку</button>
+    </div>
+
+    <div id="final-write-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="status-text">Введите ваш финальный ответ:</div>
+      <input type="text" id="inp-final-ans" placeholder="Ваш ответ...">
+      <button class="btn btn-success" id="btn-final-submit">Отправить ответ</button>
+    </div>
+
+    <div id="final-judge-box" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="status-text">Ваш ответ открыт на ТВ! Засчитываем?</div>
+      <button class="btn btn-success" id="btn-f-yes">Засчитать (+ставка)</button>
+      <button class="btn btn-danger" id="btn-f-no">Не засчитать (-ставка)</button>
+    </div>
+  </div>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('pin')) {
+      document.getElementById('inp-pin').value = urlParams.get('pin');
+    }
+
+    let peer = null;
+    let conn = null;
+    const myId = 'p_' + Math.random().toString(36).slice(2, 8);
+    let myName = '';
+
+    const views = ['view-login', 'view-wait', 'view-pick', 'view-buzz', 'view-answer', 'view-final'];
+    function showView(id) {
+      views.forEach(v => document.getElementById(v).classList.toggle('hidden', v !== id));
+    }
+
+    function send(payload) {
+      if (conn && conn.open) conn.send({ pid: myId, ...payload });
+    }
+
+    document.getElementById('btn-connect').onclick = () => {
+      const pin = document.getElementById('inp-pin').value.trim();
+      myName = document.getElementById('inp-name').value.trim() || 'Игрок';
+      const err = document.getElementById('login-error');
+
+      if (pin.length !== 4) {
+        err.textContent = 'Введите 4-значный PIN с экрана ТВ';
+        return;
+      }
+      err.textContent = 'Подключение...';
+
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect('svoyak-room-' + pin, { reliable: true });
+        conn.on('open', () => {
+          document.getElementById('player-header').classList.remove('hidden');
+          document.getElementById('p-name').textContent = myName;
+          send({ action: 'join', name: myName });
+        });
+        conn.on('data', renderState);
+        conn.on('close', () => {
+          showView('view-login');
+          err.textContent = 'Соединение с ТВ разорвано.';
+        });
+      });
+      peer.on('error', () => {
+        err.textContent = 'Комната не найдена. Проверьте PIN.';
+      });
+    };
+
+    document.getElementById('btn-buzz').onclick = () => send({ action: 'buzz' });
+    document.getElementById('btn-reveal').onclick = () => send({ action: 'reveal_answer' });
+    document.getElementById('btn-yes').onclick = () => send({ action: 'judge', correct: true });
+    document.getElementById('btn-no').onclick = () => send({ action: 'judge', correct: false });
+
+    document.getElementById('btn-bet').onclick = () => {
+      const val = parseInt(document.getElementById('inp-bet').value, 10);
+      if (val > 0) send({ action: 'place_bet', bet: val });
+    };
+
+    document.getElementById('btn-final-submit').onclick = () => {
+      const ans = document.getElementById('inp-final-ans').value.trim();
+      send({ action: 'submit_final_answer', answer: ans || '—' });
+    };
+
+    document.getElementById('btn-f-yes').onclick = () => send({ action: 'judge_final', correct: true });
+    document.getElementById('btn-f-no').onclick = () => send({ action: 'judge_final', correct: false });
+
+    function renderState(state) {
+      if (state.error) {
+        showView('view-login');
+        document.getElementById('login-error').textContent = state.error;
+        return;
+      }
+
+      const me = state.players[myId];
+      if (!me) return;
+      document.getElementById('p-score').textContent = me.score;
+
+      if (state.phase === 'LOBBY') {
+        showView('view-wait');
+        document.getElementById('wait-msg').textContent = 'Вы в игре! Ожидаем старта на экране ТВ...';
+      } else if (state.phase === 'BOARD') {
+        if (state.active_player === myId) {
+          showView('view-pick');
+          const list = document.getElementById('pick-list');
+          list.innerHTML = '';
+          state.board.forEach(t => {
+            const grp = document.createElement('div');
+            grp.className = 'theme-group';
+            grp.innerHTML = '<div class="theme-title">' + t.name + '</div>';
+            const grid = document.createElement('div');
+            grid.className = 'price-grid';
+            t.questions.forEach(q => {
+              const b = document.createElement('button');
+              b.className = 'price-btn';
+              b.textContent = q.used ? '—' : q.price;
+              b.disabled = q.used;
+              b.onclick = () => send({ action: 'pick_question', t_idx: t.idx, q_idx: q.idx });
+              grid.appendChild(b);
+            });
+            grp.appendChild(grid);
+            list.appendChild(grp);
+          });
+        } else {
+          showView('view-wait');
+          const activeName = state.players[state.active_player] ? state.players[state.active_player].name : 'другой игрок';
+          document.getElementById('wait-msg').textContent = 'Вопрос выбирает ' + activeName + '...';
+        }
+      } else if (state.phase === 'READING' || state.phase === 'BUZZING') {
+        showView('view-buzz');
+        const btn = document.getElementById('btn-buzz');
+        const hint = document.getElementById('buzz-hint');
+        const isBlocked = state.blocked_players.includes(myId);
+        if (isBlocked) {
+          btn.disabled = true;
+          hint.textContent = 'Вы уже отвечали на этот вопрос.';
+        } else if (state.phase === 'READING') {
+          btn.disabled = true;
+          hint.textContent = 'Ведущий читает вопрос... Приготовьтесь!';
+        } else {
+          btn.disabled = false;
+          hint.textContent = 'МОЖНО ЖАТЬ!';
+        }
+      } else if (state.phase === 'ANSWERING' || state.phase === 'SHOW_ANSWER') {
+        if (state.buzzer_winner === myId) {
+          showView('view-answer');
+          const isReveal = state.phase === 'SHOW_ANSWER';
+          document.getElementById('btn-reveal').classList.toggle('hidden', isReveal);
+          document.getElementById('judge-box').classList.toggle('hidden', !isReveal);
+          document.getElementById('ans-prompt').textContent = isReveal
+            ? 'Ответ открыт на ТВ.'
+            : 'Ваш ход! Скажите ответ вслух, затем откройте правильный ответ.';
+        } else {
+          showView('view-wait');
+          const wName = state.players[state.buzzer_winner] ? state.players[state.buzzer_winner].name : 'Игрок';
+          document.getElementById('wait-msg').textContent = 'Отвечает ' + wName + '...';
+        }
+      } else if (state.phase.startsWith('FINAL_')) {
+        showView('view-final');
+        ['final-ban-box', 'final-bet-box', 'final-write-box', 'final-judge-box'].forEach(id => {
+          document.getElementById(id).classList.add('hidden');
+        });
+
+        if (state.phase === 'FINAL_BAN') {
+          if (state.active_player === myId) {
+            document.getElementById('final-ban-box').classList.remove('hidden');
+            const list = document.getElementById('final-ban-list');
+            list.innerHTML = '';
+            state.final_themes.forEach((t, idx) => {
+              const b = document.createElement('button');
+              b.className = 'btn btn-danger';
+              b.textContent = 'Убрать: ' + t.name;
+              b.onclick = () => send({ action: 'ban_theme', idx: idx });
+              list.appendChild(b);
+            });
+          } else {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = 'Другой игрок убирает тему финала...';
+          }
+        } else if (state.phase === 'FINAL_BET') {
+          if (me.bet === null) {
+            document.getElementById('final-bet-box').classList.remove('hidden');
+            const maxBet = Math.max(100, me.score);
+            document.getElementById('inp-bet').max = maxBet;
+            document.getElementById('bet-hint').textContent = 'Ваша ставка (от 1 до ' + maxBet + '):';
+          } else {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = 'Ставка ' + me.bet + ' принята! Ждём остальных...';
+          }
+        } else if (state.phase === 'FINAL_Q') {
+          if (me.final_ans === '') {
+            document.getElementById('final-write-box').classList.remove('hidden');
+          } else {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = 'Ваш ответ отправлен! Ждём окончания таймера...';
+          }
+        } else if (state.phase === 'FINAL_REVEAL') {
+          if (state.reveal_pid === myId) {
+            document.getElementById('final-judge-box').classList.remove('hidden');
+          } else {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = 'Идёт проверка финальных ответов на ТВ...';
+          }
+        }
+      } else if (state.phase === 'GAME_OVER') {
+        showView('view-wait');
+        document.getElementById('wait-msg').textContent = 'Игра окончена! Ваш итоговый счёт: ' + me.score;
+      }
+    }
+  </script>
+</body>
+</html>
