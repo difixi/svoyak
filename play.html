@@ -340,7 +340,10 @@
           }
         } else if (state.phase === 'FINAL_REVEAL') {
           const revName = players[state.reveal_pid]?.name || 'Игрок';
-          if (votes[myId] !== undefined) {
+          if (state.live_host) {
+            showView('view-wait');
+            document.getElementById('wait-msg').textContent = `Ведущий проверяет ответ игрока ${revName}...`;
+          } else if (votes[myId] !== undefined) {
             showView('view-wait');
             document.getElementById('wait-msg').textContent = 'Голос учтён. Ожидаем остальных...';
           } else {
@@ -348,6 +351,7 @@
             document.querySelector('#final-judge-box .status-text').textContent = `Ответ игрока ${revName} на ТВ. Засчитываем?`;
           }
         }
+
       } else if (state.phase === 'GAME_OVER') {
         showView('view-wait');
         document.getElementById('wait-msg').textContent = `Игра окончена. Итоговый счёт: ${me.score}`;
