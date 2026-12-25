@@ -64,7 +64,7 @@ async function loadQuestionsDatabase() {
     allQuestionsPool = await res.json();
     buildPackFromPool(document.getElementById("preset-select").value);
   } catch (e) {
-    info.textContent = "Добавьте файл questions.json в репозиторий или загрузите .siq в настройках (⚙)";
+    info.textContent = "Добавьте файл questions.json в репозиторий или загрузите .siq в настройках";
     console.error(e);
   }
 }
@@ -96,7 +96,6 @@ function buildPackFromPool(categoryFilter = "newyear") {
     return;
   }
 
-  // Если тем меньше 16, дублируем с перемешиванием, чтобы заполнить 3 раунда по 5 тем
   while (ordered.length < 16) {
     ordered.push(...available.sort(() => Math.random() - 0.5));
   }
@@ -137,6 +136,7 @@ document.getElementById("preset-select").addEventListener("change", (e) => {
   buildPackFromPool(e.target.value);
   speak("Выбрана тематика: " + pack.title);
 });
+
 document.getElementById("pack-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -221,7 +221,6 @@ function parseSiqXml(xmlStr, fallbackName) {
 
   return { title, rounds, final: finalData };
 }
-
 function loadScript(url) {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -294,6 +293,7 @@ async function broadcast() {
 
   const payload = {
     phase: state.phase,
+    live_host: liveHostMode,
     players: state.players,
     active_player: state.active_player,
     board,
@@ -364,12 +364,12 @@ function handleAction(msg) {
     state.phase = "ANSWERING";
     broadcast();
     speak(`Отвечает ${state.players[pid].name}.`);
-  } else if (action === "reveal_answer" && state.phase === "ANSWERING" && pid === state.buzzer_winner) {
+  } else if (action === "reveal_answer" && state.phase === "ANSWERING" && pid === state.buzzer_winner && !liveHostMode) {
     state.phase = "SHOW_ANSWER";
     state.votes = {};
     broadcast();
     speak(`Правильный ответ: ${state.current_q.answer}. Игроки голосуют.`);
-  } else if (action === "judge" && state.phase === "SHOW_ANSWER" && state.buzzer_winner) {
+  } else if (action === "judge" && state.phase === "SHOW_ANSWER" && state.buzzer_winner && !liveHostMode) {
     state.votes[pid] = Boolean(msg.correct);
     const totalPlayers = state.player_order.length;
     const votedCount = Object.keys(state.votes).length;
@@ -424,7 +424,7 @@ function handleAction(msg) {
     } else {
       broadcast();
     }
-  } else if (action === "judge_final" && state.phase === "FINAL_REVEAL" && state.reveal_pid) {
+  } else if (action === "judge_final" && state.phase === "FINAL_REVEAL" && state.reveal_pid && !liveHostMode) {
     state.votes[pid] = Boolean(msg.correct);
     const totalPlayers = state.player_order.length;
     const votedCount = Object.keys(state.votes).length;
@@ -436,22 +436,7 @@ function handleAction(msg) {
 
     const yesCount = Object.values(state.votes).filter(Boolean).length;
     const noCount = votedCount - yesCount;
-    const isCorrect = yesCount >= noCount;
-
-    const targetPid = state.reveal_pid;
-    const bet = state.players[targetPid].bet || 0;
-    state.players[targetPid].score += isCorrect ? bet : -bet;
-    state.votes = {};
-    state.reveal_idx += 1;
-
-    if (state.reveal_idx >= state.reveal_order.length) {
-      finishGame();
-    } else {
-      state.reveal_pid = state.reveal_order[state.reveal_idx];
-      const nextP = state.players[state.reveal_pid];
-      broadcast();
-      speak(`Ответ игрока ${nextP.name}: ${nextP.final_ans}. Голосуем.`);
-    }
+    resolveFinalJudge(yesCount >= noCount);
   }
 }
 
@@ -485,6 +470,24 @@ function resolveQuestionJudge(isCorrect) {
     } else {
       advanceAfterQuestion(`Ответ не засчитан. Никто не угадал, переходим дальше.`);
     }
+  }
+}
+
+function resolveFinalJudge(isCorrect) {
+  if (state.phase !== "FINAL_REVEAL" || !state.reveal_pid) return;
+  const targetPid = state.reveal_pid;
+  const bet = state.players[targetPid].bet || 0;
+  state.players[targetPid].score += isCorrect ? bet : -bet;
+  state.votes = {};
+  state.reveal_idx += 1;
+
+  if (state.reveal_idx >= state.reveal_order.length) {
+    finishGame();
+  } else {
+    state.reveal_pid = state.reveal_order[state.reveal_idx];
+    const nextP = state.players[state.reveal_pid];
+    broadcast();
+    speak(`Ответ игрока ${nextP.name}: ${nextP.final_ans}.` + (liveHostMode ? "" : " Голосуем."));
   }
 }
 
@@ -526,7 +529,7 @@ function startFinalReveal() {
   state.reveal_pid = state.reveal_order[0];
   const firstP = state.players[state.reveal_pid];
   broadcast();
-  speak(`Вскрываем ответы. Правильный ответ: ${state.final_question.answer}. Игрок ${firstP.name} написал: ${firstP.final_ans}. Голосуем.`);
+  speak(`Вскрываем ответы. Правильный ответ: ${state.final_question.answer}. Игрок ${firstP.name} написал: ${firstP.final_ans}.` + (liveHostMode ? "" : " Голосуем."));
 }
 
 function finishGame() {
@@ -628,10 +631,11 @@ document.getElementById("lh-no").onclick = () => {
 };
 
 document.getElementById("lh-skip").onclick = () => {
-  if (state.current_q) {
-    advanceAfterQuestion("Вопрос пропущен. Выбирайте следующий.");
-  }
+  if (state.current_q) advanceAfterQuestion("Вопрос пропущен. Выбирайте следующий.");
 };
+
+document.getElementById("lh-f-yes").onclick = () => resolveFinalJudge(true);
+document.getElementById("lh-f-no").onclick = () => resolveFinalJudge(false);
 
 document.getElementById("btn-start").onclick = () => {
   if (!state.player_order.length || !pack.rounds.length) return;
@@ -684,12 +688,12 @@ function renderTV(board) {
     document.getElementById("q-text").textContent = state.current_q.text;
 
     const ansEl = document.getElementById("q-answer");
-    const showAns = state.phase === "SHOW_ANSWER" || liveHostMode;
+    const showAns = state.phase === "SHOW_ANSWER";
     ansEl.classList.toggle("hidden", !showAns);
     const voted = Object.keys(state.votes).length;
     const total = state.player_order.length;
     ansEl.innerHTML = `Ответ: ${state.current_q.answer}` +
-      (state.buzzer_winner && state.phase === "SHOW_ANSWER" ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
+      (state.buzzer_winner && showAns && !liveHostMode ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
 
     document.getElementById("live-host-controls").classList.toggle("hidden", !liveHostMode);
   } else if (activeScreen === "screen-final") {
@@ -702,6 +706,7 @@ function renderTV(board) {
     qTextEl.classList.toggle("hidden", !["FINAL_Q", "FINAL_REVEAL"].includes(state.phase));
     timerBox.classList.toggle("hidden", state.phase !== "FINAL_Q");
     revBox.classList.toggle("hidden", !["FINAL_REVEAL", "GAME_OVER"].includes(state.phase));
+    document.getElementById("live-host-final-controls").classList.toggle("hidden", !(liveHostMode && state.phase === "FINAL_REVEAL"));
 
     if (state.phase === "FINAL_BAN") {
       document.getElementById("final-meta").textContent = "Финал — Вычеркивание тем";
@@ -717,7 +722,8 @@ function renderTV(board) {
       const total = state.player_order.length;
       document.getElementById("final-meta").textContent = `Проверка ответов (${state.reveal_idx + 1} из ${state.reveal_order.length})`;
       qTextEl.textContent = `Правильный ответ: ${state.final_question.answer}`;
-      revBox.innerHTML = `Игрок <b>${p.name}</b>: «${p.final_ans}» (Ставка: ${p.bet})<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>`;
+      revBox.innerHTML = `Игрок <b>${p.name}</b>: «${p.final_ans}» (Ставка: ${p.bet})` +
+        (!liveHostMode ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
     } else if (state.phase === "GAME_OVER") {
       document.getElementById("final-meta").textContent = "Итоги игры";
       const sorted = Object.values(state.players).sort((a, b) => b.score - a.score);
