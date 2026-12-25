@@ -6,15 +6,15 @@
   <title>Своя Игра</title>
   <style>
     :root {
-      --bg: #0E0E10;
-      --surface: #161619;
-      --surface-hover: #1E1E22;
-      --border: #27272A;
-      --accent: #D4A359;
-      --text: #F4F4F5;
-      --muted: #8E8E93;
-      --danger: #D9534F;
-      --success: #3B9E6D;
+      --bg: #09090B;
+      --surface: #141418;
+      --surface-hover: #1E1E24;
+      --border: #3F3F46;
+      --accent: #F5B841;
+      --text: #FFFFFF;
+      --subtext: #D4D4D8;
+      --danger: #EF4444;
+      --success: #22C55E;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif; }
     body {
@@ -26,22 +26,20 @@
       overflow: hidden;
     }
 
-    /* Верхняя студийная панель */
     .top-bar {
       display: flex;
       align-items: center;
-      gap: 20px;
-      padding: 16px 32px;
+      gap: clamp(14px, 2vw, 28px);
+      padding: 12px 28px;
       background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      height: 112px;
+      border-bottom: 2px solid var(--border);
+      height: clamp(104px, 14vh, 136px);
       flex-shrink: 0;
     }
 
-    /* Индикатор эфира */
     .host-box {
-      width: 96px;
-      height: 76px;
+      width: clamp(88px, 8vw, 112px);
+      height: 82%;
       background: var(--bg);
       border-radius: 12px;
       border: 1px solid var(--border);
@@ -52,182 +50,137 @@
       gap: 8px;
       flex-shrink: 0;
     }
-    .on-air {
-      font-size: 0.65rem;
-      font-weight: 700;
-      letter-spacing: 2px;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
+    .on-air { font-size: 0.75rem; font-weight: 800; letter-spacing: 2px; color: var(--subtext); text-transform: uppercase; }
     .talking .on-air { color: var(--accent); }
     .wave-wrap { display: flex; align-items: center; gap: 4px; height: 28px; }
-    .wave-bar {
-      width: 3px;
-      height: 6px;
-      background: var(--muted);
-      border-radius: 2px;
-      transition: height 0.12s ease, background 0.2s;
-    }
+    .wave-bar { width: 4px; height: 8px; background: var(--subtext); border-radius: 2px; transition: height 0.12s ease, background 0.2s; }
     .talking .wave-bar { background: var(--accent); }
     .talking .wave-bar:nth-child(1) { animation: wave 0.45s infinite ease-in-out 0.0s; }
     .talking .wave-bar:nth-child(2) { animation: wave 0.45s infinite ease-in-out 0.12s; }
     .talking .wave-bar:nth-child(3) { animation: wave 0.45s infinite ease-in-out 0.24s; }
     .talking .wave-bar:nth-child(4) { animation: wave 0.45s infinite ease-in-out 0.08s; }
     .talking .wave-bar:nth-child(5) { animation: wave 0.45s infinite ease-in-out 0.2s; }
-    @keyframes wave {
-      0%, 100% { height: 6px; }
-      50% { height: 26px; }
-    }
+    @keyframes wave { 0%, 100% { height: 8px; } 50% { height: 28px; } }
 
     .speech-bubble {
       flex: 1;
-      font-size: 1.25rem;
-      font-weight: 400;
-      line-height: 1.45;
+      font-size: clamp(1.15rem, 1.8vw, 1.65rem);
+      font-weight: 500;
+      line-height: 1.35;
       color: var(--text);
-      max-height: 80px;
+      max-height: 100%;
       overflow-y: auto;
     }
 
     .pin-card {
       background: var(--bg);
-      padding: 10px 20px;
-      border-radius: 10px;
+      padding: 8px 22px;
+      border-radius: 12px;
       text-align: center;
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       flex-shrink: 0;
     }
-    .pin-card small { color: var(--muted); font-weight: 600; letter-spacing: 1.5px; font-size: 0.68rem; display: block; margin-bottom: 2px; }
-    .pin-code { font-size: 1.85rem; font-weight: 700; color: var(--accent); letter-spacing: 4px; font-variant-numeric: tabular-nums; }
+    .pin-card small { color: var(--subtext); font-weight: 700; letter-spacing: 1.5px; font-size: 0.75rem; display: block; margin-bottom: 2px; }
+    .pin-code { font-size: clamp(1.7rem, 2.4vw, 2.3rem); font-weight: 800; color: var(--accent); letter-spacing: 4px; font-variant-numeric: tabular-nums; }
 
-    .controls-col { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .controls-col { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
     .controls-col .btn { white-space: nowrap; }
 
-    /* Выпадающее меню шестерёнки */
     .settings-wrap { position: relative; flex-shrink: 0; }
     .settings-menu {
-      position: absolute;
-      top: 100%;
-      right: 0;
-      margin-top: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      width: 290px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
-      z-index: 100;
+      position: absolute; top: 100%; right: 0; margin-top: 12px;
+      background: var(--surface); border: 2px solid var(--border);
+      border-radius: 14px; padding: 18px; width: 320px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85); z-index: 100;
     }
-    .settings-menu label {
-      font-size: 0.75rem;
-      color: var(--muted);
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
+    .settings-menu label { font-size: 0.82rem; color: var(--subtext); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
 
-    /* Рабочая зона */
     .main-area {
       flex: 1;
-      padding: 24px 32px;
+      padding: clamp(16px, 2.5vh, 28px) clamp(20px, 3vw, 36px);
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
       min-height: 0;
+      overflow-y: auto;
     }
 
-    /* Лобби */
     .lobby {
       display: flex;
-      gap: 44px;
+      flex-wrap: wrap;
+      gap: clamp(28px, 4vw, 56px);
       align-items: center;
+      justify-content: center;
       background: var(--surface);
-      padding: 40px 48px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      max-width: 860px;
+      padding: clamp(28px, 4vh, 48px) clamp(32px, 4vw, 56px);
+      border-radius: 20px;
+      border: 2px solid var(--border);
+      max-width: 1060px;
       width: 100%;
     }
-    #qrcode { background: #ffffff; padding: 12px; border-radius: 10px; }
-    .lobby-controls { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-    .lobby-controls h2 { font-size: 1.65rem; font-weight: 600; letter-spacing: -0.3px; }
-
+    #qrcode { background: #ffffff; padding: 16px; border-radius: 14px; flex-shrink: 0; }
+    .lobby-controls { flex: 1; min-width: 300px; display: flex; flex-direction: column; gap: 18px; }
+    .lobby-controls h2 { font-size: clamp(1.6rem, 2.4vw, 2.2rem); font-weight: 700; color: var(--text); }
+    .lobby-desc { color: var(--subtext); font-size: clamp(1rem, 1.4vw, 1.25rem); line-height: 1.45; }
+    .lobby-label { font-size: 0.9rem; color: var(--subtext); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
     select, input[type="file"] {
       background: var(--bg);
-      padding: 12px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: clamp(1rem, 1.3vw, 1.2rem);
+      font-weight: 600;
       outline: none;
+      width: 100%;
     }
     select:focus { border-color: var(--accent); }
 
     .btn {
       background: var(--accent);
-      color: #0E0E10;
+      color: #09090B;
       border: none;
-      padding: 12px 20px;
-      font-size: 0.95rem;
-      font-weight: 600;
-      border-radius: 8px;
+      padding: 14px 24px;
+      font-size: clamp(1rem, 1.3vw, 1.2rem);
+      font-weight: 700;
+      border-radius: 10px;
       cursor: pointer;
       transition: background 0.15s;
     }
-    .btn:hover:not(:disabled) { background: #E0B26B; }
-    .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { background: #FBBF24; }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .btn-secondary {
-      background: transparent;
+      background: var(--surface-hover);
       color: var(--text);
       border: 1px solid var(--border);
     }
-    .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--subtext); }
 
-    /* Игровое табло */
-    .board-wrap {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-    }
+    .board-wrap { width: 100%; height: 100%; display: flex; flex-direction: column; }
     .board-header {
       text-align: left;
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--muted);
+      font-size: clamp(0.95rem, 1.3vw, 1.2rem);
+      font-weight: 700;
+      color: var(--accent);
       letter-spacing: 2px;
       text-transform: uppercase;
       margin-bottom: 12px;
       flex-shrink: 0;
     }
-    .board {
-      flex: 1;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-height: 0;
-    }
-    .board-row {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 320px repeat(5, 1fr);
-      gap: 8px;
-      min-height: 0;
-    }
+    .board { flex: 1; width: 100%; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    .board-row { flex: 1; display: grid; grid-template-columns: minmax(240px, 26%) repeat(5, 1fr); gap: 10px; min-height: 0; }
     .theme-cell {
       background: var(--surface);
       display: flex;
       align-items: center;
       justify-content: flex-start;
       padding: 10px 20px;
-      font-weight: 500;
-      font-size: 1.05rem;
-      border-radius: 10px;
+      font-weight: 600;
+      font-size: clamp(1rem, 1.45vw, 1.35rem);
+      color: var(--text);
+      border-radius: 12px;
       border: 1px solid var(--border);
     }
     .price-cell {
@@ -235,81 +188,80 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.75rem;
-      font-weight: 600;
+      font-size: clamp(1.5rem, 2.3vw, 2.2rem);
+      font-weight: 800;
       color: var(--accent);
       font-variant-numeric: tabular-nums;
-      border-radius: 10px;
+      border-radius: 12px;
       border: 1px solid var(--border);
     }
-    .price-cell.used {
-      background: transparent;
-      color: transparent;
-      border-color: #1A1A1D;
-    }
+    .price-cell.used { background: transparent; color: transparent; border-color: #1F1F23; }
 
-    /* Карточка вопроса */
     .question-screen {
       width: 100%;
-      max-width: 960px;
+      max-width: 1080px;
       background: var(--surface);
-      padding: 48px 56px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
+      padding: clamp(28px, 4vh, 48px) clamp(32px, 4vw, 56px);
+      border-radius: 20px;
+      border: 2px solid var(--border);
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 20px;
     }
     .question-screen.buzz-open { border-color: var(--success); }
-    .q-meta { color: var(--muted); font-size: 0.9rem; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
-    .q-text { font-size: 2rem; font-weight: 500; line-height: 1.45; }
-    .q-answer { font-size: 1.75rem; color: var(--success); font-weight: 600; padding-top: 20px; border-top: 1px solid var(--border); }
-    .timer-bar { height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+    .q-meta { color: var(--accent); font-size: clamp(1rem, 1.4vw, 1.25rem); font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+    .q-image { max-width: 100%; max-height: 32vh; object-fit: contain; border-radius: 12px; margin: 0 auto; border: 1px solid var(--border); }
+    .q-text { font-size: clamp(1.5rem, 2.4vw, 2.35rem); font-weight: 600; line-height: 1.4; color: var(--text); }
+    .q-answer { font-size: clamp(1.4rem, 2.1vw, 2rem); color: var(--success); font-weight: 700; padding-top: 18px; border-top: 1px solid var(--border); }
+    .timer-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
     .timer-fill { height: 100%; background: var(--accent); width: 100%; transition: width 0.15s linear; }
 
-    .live-host-bar {
-      display: flex;
-      gap: 10px;
-      justify-content: center;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-    }
+    .live-host-bar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding-top: 16px; border-top: 1px solid var(--border); }
 
     .final-themes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-    .final-theme-card {
-      background: var(--bg);
-      padding: 14px 24px;
-      border-radius: 10px;
-      font-size: 1.15rem;
-      font-weight: 500;
-      border: 1px solid var(--border);
-    }
+    .final-theme-card { background: var(--bg); padding: 14px 24px; border-radius: 12px; font-size: clamp(1.05rem, 1.4vw, 1.3rem); font-weight: 600; border: 1px solid var(--border); }
 
-    /* Панель игроков */
     .players-bar {
       display: flex;
       justify-content: center;
       gap: 16px;
-      padding: 14px 32px;
+      padding: 12px 28px;
       background: var(--surface);
-      border-top: 1px solid var(--border);
-      height: 88px;
+      border-top: 2px solid var(--border);
+      height: clamp(88px, 11vh, 108px);
       flex-shrink: 0;
     }
     .player-card {
+      position: relative;
       background: var(--bg);
-      padding: 8px 24px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      min-width: 160px;
+      padding: 8px 28px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      min-width: 170px;
       text-align: center;
-      transition: border-color 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .player-card.active { border-color: var(--accent); }
-    .player-card.answering { border-color: var(--success); background: rgba(59, 158, 109, 0.1); }
-    .player-name { font-size: 0.92rem; font-weight: 500; color: var(--muted); }
-    .player-score { font-size: 1.45rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+    .player-card.answering { border-color: var(--success); background: rgba(34, 197, 94, 0.14); }
+    .player-name { font-size: clamp(0.95rem, 1.2vw, 1.15rem); font-weight: 600; color: var(--subtext); }
+    .player-score { font-size: clamp(1.4rem, 1.9vw, 1.8rem); font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+    .kick-btn {
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--subtext);
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1;
+      padding: 2px 6px;
+    }
+    .kick-btn:hover { color: var(--danger); }
 
     .hidden { display: none !important; }
   </style>
@@ -336,18 +288,18 @@
     </div>
 
     <div class="controls-col">
-      <button class="btn btn-secondary" id="btn-end-game" style="padding:7px 14px; font-size:0.85rem;">Завершить</button>
-      <button class="btn" id="btn-new-game" style="padding:7px 14px; font-size:0.85rem;">Новая игра</button>
+      <button class="btn btn-secondary" id="btn-end-game" style="padding:8px 16px; font-size:0.95rem;">Завершить</button>
+      <button class="btn" id="btn-new-game" style="padding:8px 16px; font-size:0.95rem;">Новая игра</button>
     </div>
 
     <div class="settings-wrap">
-      <button class="btn btn-secondary" id="btn-settings" style="padding:12px 14px; font-size:1.1rem;" title="Настройки студии">⚙</button>
+      <button class="btn btn-secondary" id="btn-settings" style="padding:14px 16px; font-size:1.25rem;" title="Настройки студии">⚙</button>
       <div class="settings-menu hidden" id="settings-menu">
         <label>Управление эфиром</label>
         <button class="btn btn-secondary" id="btn-mute" style="width:100%;">Звук: ВКЛ</button>
         <button class="btn btn-secondary" id="btn-live-host" style="width:100%;">Живой ведущий: ВЫКЛ</button>
         <label style="margin-top:4px;">Загрузить свой пакет (.siq / .json)</label>
-        <input type="file" id="pack-file" accept=".siq,.json" style="width:100%; font-size:0.85rem;">
+        <input type="file" id="pack-file" accept=".siq,.json" style="width:100%; font-size:0.9rem;">
       </div>
     </div>
   </div>
@@ -357,18 +309,21 @@
       <div id="qrcode"></div>
       <div class="lobby-controls">
         <h2>Подключение игроков</h2>
-        <p style="color:var(--muted); font-size:0.95rem;">Отсканируйте QR-код камерой телефона или введите PIN на странице <b>play.html</b>.</p>
+        <p class="lobby-desc">Отсканируйте QR-код камерой телефона или введите PIN на странице <b>play.html</b>.</p>
 
-        <label style="font-size:0.8rem; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:1px;">Тематика игры (3 раунда × 5 тем + финал)</label>
+        <label class="lobby-label">Тематика игры (3 раунда × 5 тем + финал)</label>
         <select id="preset-select">
+          <option value="potter">Гарри Поттер</option>
+          <option value="movies_games">Фильмы и игры</option>
+          <option value="memes">Мемы и интернет</option>
           <option value="newyear">Новогодняя и зимняя</option>
-          <option value="music">Музыка, кино и игры</option>
+          <option value="music">Музыка и хиты</option>
           <option value="classic">Классическая эрудиция</option>
         </select>
 
-        <div id="pack-info" style="color: var(--accent); font-weight: 500; font-size:0.9rem;">Подготовка базы...</div>
+        <div id="pack-info" style="color: var(--accent); font-weight: 600; font-size:1.05rem;">Подготовка базы...</div>
 
-        <div style="display:flex; gap:12px; margin-top:4px;">
+        <div style="display:flex; gap:14px; margin-top:4px;">
           <button class="btn" id="btn-start" disabled>Начать игру</button>
         </div>
       </div>
@@ -381,6 +336,7 @@
 
     <div class="question-screen hidden" id="screen-question">
       <div class="q-meta" id="q-meta">Тема — 100</div>
+      <img id="q-image" class="q-image hidden" src="" alt="">
       <div class="q-text" id="q-text">Текст вопроса</div>
       <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
       <div class="q-answer hidden" id="q-answer">Правильный ответ</div>
@@ -395,20 +351,21 @@
 
     <div class="question-screen hidden" id="screen-final">
       <div class="q-meta" id="final-meta">Финальный раунд</div>
+      <img id="final-image" class="q-image hidden" src="" alt="">
       <div class="final-themes" id="final-themes-list"></div>
       <div class="q-text hidden" id="final-q-text"></div>
       <div class="timer-bar hidden" id="final-timer-box"><div class="timer-fill" id="final-timer-fill"></div></div>
       <div class="q-answer hidden" id="final-reveal-box"></div>
-    </div>
-          <div class="live-host-bar hidden" id="live-host-final-controls">
+
+      <div class="live-host-bar hidden" id="live-host-final-controls">
         <button class="btn" style="background:var(--success); color:#fff;" id="lh-f-yes">Засчитать (+ставка)</button>
         <button class="btn" style="background:var(--danger); color:#fff;" id="lh-f-no">Не засчитать (-ставка)</button>
       </div>
-
+    </div>
   </div>
 
   <div class="players-bar" id="players-bar">
-    <div style="color:var(--muted); align-self:center; font-size:0.95rem;">Ожидание подключения игроков...</div>
+    <div style="color:var(--subtext); align-self:center; font-size:1.1rem;">Ожидание подключения игроков...</div>
   </div>
 
   <script src="game.js"></script>
