@@ -28,30 +28,55 @@ const state = {
 };
 
 let timerInterval = null;
+let speechFallbackTimer = null;
+let questionToken = 0;
+
+// Разблокировка синтезатора речи при первом клике пользователя
+document.addEventListener("click", () => {
+  if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+  }
+}, { passive: true });
 
 function speak(text, onDone) {
   document.getElementById("host-speech").textContent = text;
   const avatar = document.getElementById("host-avatar");
 
+  if (speechFallbackTimer) {
+    clearTimeout(speechFallbackTimer);
+    speechFallbackTimer = null;
+  }
+
+  const estimatedMs = Math.min(9000, Math.max(2000, text.length * 65));
+
   if (!voiceEnabled || !("speechSynthesis" in window)) {
-    if (onDone) setTimeout(onDone, Math.min(4000, Math.max(1500, text.length * 45)));
+    avatar.classList.remove("talking");
+    if (onDone) speechFallbackTimer = setTimeout(onDone, estimatedMs);
     return;
   }
 
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = "ru-RU";
-  utter.rate = 1.05;
+  utter.rate = 1.02;
+
+  let finished = false;
+  const finishSpeech = () => {
+    if (finished) return;
+    finished = true;
+    if (speechFallbackTimer) clearTimeout(speechFallbackTimer);
+    avatar.classList.remove("talking");
+    if (onDone) onDone();
+  };
 
   utter.onstart = () => avatar.classList.add("talking");
-  utter.onend = () => {
-    avatar.classList.remove("talking");
-    if (onDone) onDone();
-  };
-  utter.onerror = () => {
-    avatar.classList.remove("talking");
-    if (onDone) onDone();
-  };
+  utter.onend = finishSpeech;
+  utter.onerror = finishSpeech;
+
+  // Страховка на случай, если браузер ТВ заблокировал автозапуск звука без клика
+  if (onDone) {
+    speechFallbackTimer = setTimeout(finishSpeech, estimatedMs + 1500);
+  }
 
   window.speechSynthesis.speak(utter);
 }
@@ -64,45 +89,55 @@ async function loadQuestionsDatabase() {
     allQuestionsPool = await res.json();
     buildPackFromPool(document.getElementById("preset-select").value);
   } catch (e) {
-    info.textContent = "Добавьте файл questions.json в репозиторий или загрузите .siq в настройках";
+    info.textContent = "Проверьте файл questions.json или загрузите .siq в настройках";
     console.error(e);
   }
 }
 
-function buildPackFromPool(categoryFilter = "newyear") {
+function buildPackFromPool(categoryFilter = "potter") {
   const info = document.getElementById("pack-info");
   const labels = {
+    potter: "Гарри Поттер",
+    movies_games: "Фильмы и игры",
+    memes: "Мемы и интернет",
     newyear: "Новогодняя и зимняя",
-    music: "Музыка, кино и игры",
+    music: "Музыка и хиты",
     classic: "Классическая эрудиция"
   };
 
   if (!allQuestionsPool.length) return;
 
   const played = new Set(JSON.parse(localStorage.getItem("svoyak_played_themes") || "[]"));
-  let available = allQuestionsPool.filter(t => !played.has(t.name) && Array.isArray(t.questions) && t.questions.length >= 5);
+  let catThemes = allQuestionsPool.filter(
+    t => t.category === categoryFilter && !played.has(t.name) && Array.isArray(t.questions) && t.questions.length >= 5
+  );
 
-  if (available.length < 16) {
-    localStorage.removeItem("svoyak_played_themes");
-    available = allQuestionsPool.filter(t => Array.isArray(t.questions) && t.questions.length >= 5);
+  // Если темы выбранной категории закончились — сбрасываем историю только для этой категории
+  if (catThemes.length < 16) {
+    const allCatNames = new Set(allQuestionsPool.filter(t => t.category === categoryFilter).map(t => t.name));
+    const cleanedPlayed = [...played].filter(name => !allCatNames.has(name));
+    localStorage.setItem("svoyak_played_themes", JSON.stringify(cleanedPlayed));
+    catThemes = allQuestionsPool.filter(
+      t => t.category === categoryFilter && Array.isArray(t.questions) && t.questions.length >= 5
+    );
   }
 
-  const priority = available.filter(t => t.category === categoryFilter).sort(() => Math.random() - 0.5);
-  const rest = available.filter(t => t.category !== categoryFilter).sort(() => Math.random() - 0.5);
+  const priority = catThemes.sort(() => Math.random() - 0.5);
+  const rest = allQuestionsPool
+    .filter(t => t.category !== categoryFilter && Array.isArray(t.questions) && t.questions.length >= 5)
+    .sort(() => Math.random() - 0.5);
+
   const ordered = [...priority, ...rest];
-
-  if (!ordered.length) {
-    info.textContent = "В questions.json недостаточно тем (нужно минимум 5 вопросов в теме)";
-    return;
-  }
+  if (!ordered.length) return;
 
   while (ordered.length < 16) {
-    ordered.push(...available.sort(() => Math.random() - 0.5));
+    ordered.push(...allQuestionsPool.filter(t => Array.isArray(t.questions) && t.questions.length >= 5));
   }
 
   const chosen = ordered.slice(0, 16);
-  const usedNames = chosen.map(t => t.name);
-  localStorage.setItem("svoyak_played_themes", JSON.stringify([...played, ...usedNames].slice(-500)));
+  const updatedPlayed = new Set(JSON.parse(localStorage.getItem("svoyak_played_themes") || "[]"));
+  chosen.forEach(t => updatedPlayed.add(t.name));
+  localStorage.setItem("svoyak_played_themes", JSON.stringify([...updatedPlayed].slice(-800)));
 
   const rounds = [0, 1, 2].map(rIdx => {
     const mult = rIdx + 1;
@@ -113,15 +148,21 @@ function buildPackFromPool(categoryFilter = "newyear") {
         questions: t.questions.slice(0, 5).map((q, qIdx) => ({
           price: (qIdx + 1) * 100 * mult,
           text: q.text,
-          answer: q.answer
+          answer: q.answer,
+          image: q.image || ""
         }))
       }))
     };
   });
 
-  const finalThemes = ordered.slice(11, 16).map(t => {
+  const finalThemes = chosen.slice(11, 16).map(t => {
     const lastQ = t.questions[t.questions.length - 1];
-    return { name: t.name, text: lastQ.text, answer: lastQ.answer };
+    return {
+      name: t.name,
+      text: lastQ.text,
+      answer: lastQ.answer,
+      image: lastQ.image || ""
+    };
   });
 
   pack = {
@@ -136,7 +177,6 @@ document.getElementById("preset-select").addEventListener("change", (e) => {
   buildPackFromPool(e.target.value);
   speak("Выбрана тематика: " + pack.title);
 });
-
 document.getElementById("pack-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -149,7 +189,7 @@ document.getElementById("pack-file").addEventListener("change", async (e) => {
     } else if (file.name.endsWith(".siq")) {
       const zip = await JSZip.loadAsync(file);
       const xmlStr = await zip.file("content.xml").async("string");
-      pack = parseSiqXml(xmlStr, file.name);
+      pack = await parseSiqArchive(zip, xmlStr, file.name);
     }
     info.textContent = "Загружен пакет: " + (pack.title || file.name);
     document.getElementById("settings-menu").classList.add("hidden");
@@ -160,7 +200,7 @@ document.getElementById("pack-file").addEventListener("change", async (e) => {
   }
 });
 
-function parseSiqXml(xmlStr, fallbackName) {
+async function parseSiqArchive(zip, xmlStr, fallbackName) {
   const doc = new DOMParser().parseFromString(xmlStr, "text/xml");
   const pkg = doc.getElementsByTagName("package")[0];
   const title = pkg ? (pkg.getAttribute("name") || fallbackName) : fallbackName;
@@ -169,44 +209,64 @@ function parseSiqXml(xmlStr, fallbackName) {
   const rounds = [];
   let finalData = null;
 
-  roundNodes.forEach(rNode => {
+  for (const rNode of roundNodes) {
     const rName = rNode.getAttribute("name") || "Раунд";
     const rType = rNode.getAttribute("type") || "standart";
     const themeNodes = Array.from(rNode.getElementsByTagName("theme"));
     const themes = [];
 
-    themeNodes.forEach(tNode => {
+    for (const tNode of themeNodes) {
       const tName = tNode.getAttribute("name") || "Тема";
       const qNodes = Array.from(tNode.getElementsByTagName("question"));
       const questions = [];
 
-      qNodes.forEach(qNode => {
+      for (const qNode of qNodes) {
         const price = parseInt(qNode.getAttribute("price") || "100", 10);
         const atoms = Array.from(qNode.getElementsByTagName("atom"));
-        const textParts = atoms
-          .filter(a => !a.getAttribute("type") || a.getAttribute("type") === "say" || a.getAttribute("type") === "text")
-          .map(a => a.textContent.trim())
-          .filter(Boolean);
-        const qText = textParts.join(" ") || "[Медиа-вопрос из пакета]";
+        const textParts = [];
+        let imageDataUrl = "";
 
+        for (const a of atoms) {
+          const aType = a.getAttribute("type") || "text";
+          const val = a.textContent.trim();
+          if (aType === "image" && val.startsWith("@")) {
+            const imgName = val.slice(1);
+            const imgFile = zip.file("Images/" + imgName) || zip.file(imgName);
+            if (imgFile) {
+              const b64 = await imgFile.async("base64");
+              const ext = imgName.split(".").pop().toLowerCase();
+              const mime = ext === "png" ? "image/png" : (ext === "gif" ? "image/gif" : "image/jpeg");
+              imageDataUrl = `data:${mime};base64,${b64}`;
+            }
+          } else if (!aType || aType === "say" || aType === "text") {
+            if (val) textParts.push(val);
+          }
+        }
+
+        const qText = textParts.join(" ") || (imageDataUrl ? "Посмотрите на изображение:" : "[Медиа-вопрос из пакета]");
         const ansNodes = Array.from(qNode.getElementsByTagName("answer"));
         const ans = ansNodes.length && ansNodes[0].textContent ? ansNodes[0].textContent.trim() : "Нет ответа";
 
-        questions.push({ price, text: qText, answer: ans });
-      });
+        questions.push({ price, text: qText, answer: ans, image: imageDataUrl });
+      }
 
       if (questions.length) themes.push({ name: tName, questions });
-    });
+    }
 
     if (rType === "final" && themes.length) {
       finalData = {
         name: rName,
-        themes: themes.map(t => ({ name: t.name, text: t.questions[0].text, answer: t.questions[0].answer }))
+        themes: themes.map(t => ({
+          name: t.name,
+          text: t.questions[0].text,
+          answer: t.questions[0].answer,
+          image: t.questions[0].image || ""
+        }))
       };
     } else if (themes.length) {
       rounds.push({ name: rName, themes });
     }
-  });
+  }
 
   if (!finalData && rounds.length) {
     const lastThemes = rounds[rounds.length - 1].themes.slice(0, 5);
@@ -214,13 +274,14 @@ function parseSiqXml(xmlStr, fallbackName) {
       name: "Финальный раунд",
       themes: lastThemes.map(t => {
         const lastQ = t.questions[t.questions.length - 1];
-        return { name: t.name, text: lastQ.text, answer: lastQ.answer };
+        return { name: t.name, text: lastQ.text, answer: lastQ.answer, image: lastQ.image || "" };
       })
     };
   }
 
   return { title, rounds, final: finalData };
 }
+
 function loadScript(url) {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -247,7 +308,7 @@ async function initRoom() {
     speak(state.host_speech);
 
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(pollActions, 300);
+    pollTimer = setInterval(pollActions, 350);
   } catch (e) {
     document.getElementById("host-speech").textContent = "Ошибка запуска студии. Проверьте подключение к сети.";
     console.error(e);
@@ -259,7 +320,7 @@ function renderQR() {
   qrBox.innerHTML = "";
   const playUrl = new URL("play.html", window.location.href);
   playUrl.searchParams.set("pin", roomPin);
-  new QRCode(qrBox, { text: playUrl.toString(), width: 170, height: 170 });
+  new QRCode(qrBox, { text: playUrl.toString(), width: 190, height: 190 });
 }
 
 async function pollActions() {
@@ -305,12 +366,13 @@ async function broadcast() {
   };
 
   renderTV(board);
-  await fetch(`${DB_URL}/rooms/${roomPin}/state.json`, {
-    method: "PUT",
-    body: JSON.stringify(payload)
-  });
+  try {
+    await fetch(`${DB_URL}/rooms/${roomPin}/state.json`, {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+  } catch (e) {}
 }
-
 function handleAction(msg) {
   const { pid, action } = msg;
 
@@ -335,9 +397,12 @@ function handleAction(msg) {
     if (state.used_questions.includes(key)) return;
     state.used_questions.push(key);
 
+    questionToken += 1;
+    const myToken = questionToken;
+
     const theme = pack.rounds[state.round_idx].themes[msg.t_idx];
     const q = theme.questions[msg.q_idx];
-    state.current_q = { theme: theme.name, price: q.price, text: q.text, answer: q.answer };
+    state.current_q = { theme: theme.name, price: q.price, text: q.text, answer: q.answer, image: q.image || "" };
     state.blocked_players = [];
     state.votes = {};
     state.buzzer_winner = null;
@@ -345,14 +410,22 @@ function handleAction(msg) {
     broadcast();
 
     speak(`Тема ${theme.name}, за ${q.price}. ${q.text}`, () => {
-      if (state.phase === "READING") {
+      if (state.phase === "READING" && questionToken === myToken) {
         state.phase = "BUZZING";
-        startTimer(12, "timer-fill", () => {
-          state.phase = "SHOW_ANSWER";
-          broadcast();
-          speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
-            setTimeout(() => advanceAfterQuestion("Продолжаем игру. Выбирайте вопрос."), 2500);
-          });
+        startTimer(14, "timer-fill", () => {
+          if (state.phase === "BUZZING" && questionToken === myToken) {
+            state.phase = "SHOW_ANSWER";
+            broadcast();
+            speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
+              if (state.phase === "SHOW_ANSWER" && questionToken === myToken) {
+                setTimeout(() => {
+                  if (questionToken === myToken) {
+                    advanceAfterQuestion("Продолжаем игру. Выбирайте вопрос.");
+                  }
+                }, 2200);
+              }
+            });
+          }
         });
         broadcast();
         speak("Можно отвечать.");
@@ -382,8 +455,7 @@ function handleAction(msg) {
     const yesCount = Object.values(state.votes).filter(Boolean).length;
     const noCount = votedCount - yesCount;
     resolveQuestionJudge(yesCount >= noCount);
-  }
-  else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
+  } else if (action === "ban_theme" && state.phase === "FINAL_BAN" && pid === state.active_player) {
     if (msg.idx >= 0 && msg.idx < state.final_themes.length && state.final_themes.length > 1) {
       const removed = state.final_themes.splice(msg.idx, 1)[0];
       const nextIdx = (state.player_order.indexOf(pid) + 1) % state.player_order.length;
@@ -439,11 +511,32 @@ function handleAction(msg) {
     resolveFinalJudge(yesCount >= noCount);
   }
 }
+function kickPlayer(pid) {
+  if (!state.players[pid]) return;
+  const kickedName = state.players[pid].name;
+  delete state.players[pid];
+  state.player_order = state.player_order.filter(id => id !== pid);
+
+  if (state.active_player === pid) {
+    state.active_player = state.player_order[0] || null;
+  }
+  if (state.buzzer_winner === pid) {
+    state.buzzer_winner = null;
+    if (state.phase === "ANSWERING") state.phase = "BUZZING";
+  }
+  if (!state.player_order.length && state.phase === "LOBBY") {
+    document.getElementById("btn-start").disabled = true;
+  }
+
+  broadcast();
+  speak(`Игрок ${kickedName} удалён из комнаты.`);
+}
 
 function resolveQuestionJudge(isCorrect) {
   const ansPid = state.buzzer_winner;
   if (!ansPid || !state.current_q) return;
 
+  const myToken = questionToken;
   const price = state.current_q.price;
   const pName = state.players[ansPid].name;
   state.votes = {};
@@ -459,11 +552,19 @@ function resolveQuestionJudge(isCorrect) {
       state.buzzer_winner = null;
       state.phase = "BUZZING";
       startTimer(10, "timer-fill", () => {
-        state.phase = "SHOW_ANSWER";
-        broadcast();
-        speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
-          setTimeout(() => advanceAfterQuestion("Идём дальше. Выбирайте вопрос."), 2500);
-        });
+        if (state.phase === "BUZZING" && questionToken === myToken) {
+          state.phase = "SHOW_ANSWER";
+          broadcast();
+          speak(`Время вышло. Правильный ответ: ${state.current_q.answer}`, () => {
+            if (state.phase === "SHOW_ANSWER" && questionToken === myToken) {
+              setTimeout(() => {
+                if (questionToken === myToken) {
+                  advanceAfterQuestion("Идём дальше. Выбирайте вопрос.");
+                }
+              }, 2200);
+            }
+          });
+        }
       });
       broadcast();
       speak(`Ответ не засчитан, ${pName}, минус ${price}. Кто ещё ответит?`);
@@ -493,6 +594,7 @@ function resolveFinalJudge(isCorrect) {
 
 function advanceAfterQuestion(speechText) {
   clearTimer();
+  questionToken += 1;
   const curRound = pack.rounds[state.round_idx];
   const totalQ = curRound.themes.reduce((acc, t) => acc + t.questions.length, 0);
   const usedInRound = state.used_questions.filter(k => k.startsWith(`${state.round_idx}_`)).length;
@@ -534,6 +636,7 @@ function startFinalReveal() {
 
 function finishGame() {
   clearTimer();
+  questionToken += 1;
   state.phase = "GAME_OVER";
   state.current_q = null;
   state.buzzer_winner = null;
@@ -550,6 +653,7 @@ function finishGame() {
 
 async function resetNewGame() {
   clearTimer();
+  questionToken += 1;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   await fetch(`${DB_URL}/rooms/${roomPin}.json`, { method: "DELETE" });
 
@@ -603,6 +707,7 @@ function clearTimer() {
     timerInterval = null;
   }
 }
+
 document.getElementById("btn-settings").onclick = () => {
   document.getElementById("settings-menu").classList.toggle("hidden");
 };
@@ -658,7 +763,6 @@ document.getElementById("btn-mute").onclick = (e) => {
   e.target.textContent = voiceEnabled ? "Звук: ВКЛ" : "Звук: ВЫКЛ";
   if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
 };
-
 function renderTV(board) {
   const screens = ["screen-lobby", "screen-board-wrap", "screen-question", "screen-final"];
   let activeScreen = "screen-lobby";
@@ -676,7 +780,6 @@ function renderTV(board) {
     board.forEach(t => {
       const row = document.createElement("div");
       row.className = "board-row";
-      row.style.gridTemplateColumns = `320px repeat(${t.questions.length}, 1fr)`;
       row.innerHTML = `<div class="theme-cell">${t.name}</div>` +
         t.questions.map(q => `<div class="price-cell ${q.used ? 'used' : ''}">${q.price}</div>`).join("");
       el.appendChild(row);
@@ -687,13 +790,22 @@ function renderTV(board) {
     document.getElementById("q-meta").textContent = `${state.current_q.theme} — ${state.current_q.price}`;
     document.getElementById("q-text").textContent = state.current_q.text;
 
+    const imgEl = document.getElementById("q-image");
+    if (state.current_q.image) {
+      imgEl.src = state.current_q.image;
+      imgEl.classList.remove("hidden");
+    } else {
+      imgEl.classList.add("hidden");
+      imgEl.removeAttribute("src");
+    }
+
     const ansEl = document.getElementById("q-answer");
     const showAns = state.phase === "SHOW_ANSWER";
     ansEl.classList.toggle("hidden", !showAns);
     const voted = Object.keys(state.votes).length;
     const total = state.player_order.length;
     ansEl.innerHTML = `Ответ: ${state.current_q.answer}` +
-      (state.buzzer_winner && showAns && !liveHostMode ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
+      (state.buzzer_winner && showAns && !liveHostMode ? `<div style="font-size:1rem; color:var(--subtext); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
 
     document.getElementById("live-host-controls").classList.toggle("hidden", !liveHostMode);
   } else if (activeScreen === "screen-final") {
@@ -701,12 +813,22 @@ function renderTV(board) {
     const qTextEl = document.getElementById("final-q-text");
     const timerBox = document.getElementById("final-timer-box");
     const revBox = document.getElementById("final-reveal-box");
+    const fImgEl = document.getElementById("final-image");
 
     themesEl.classList.toggle("hidden", state.phase !== "FINAL_BAN");
     qTextEl.classList.toggle("hidden", !["FINAL_Q", "FINAL_REVEAL"].includes(state.phase));
     timerBox.classList.toggle("hidden", state.phase !== "FINAL_Q");
     revBox.classList.toggle("hidden", !["FINAL_REVEAL", "GAME_OVER"].includes(state.phase));
     document.getElementById("live-host-final-controls").classList.toggle("hidden", !(liveHostMode && state.phase === "FINAL_REVEAL"));
+
+    const showFinalImg = state.final_question && state.final_question.image && ["FINAL_Q", "FINAL_REVEAL"].includes(state.phase);
+    if (showFinalImg) {
+      fImgEl.src = state.final_question.image;
+      fImgEl.classList.remove("hidden");
+    } else {
+      fImgEl.classList.add("hidden");
+      fImgEl.removeAttribute("src");
+    }
 
     if (state.phase === "FINAL_BAN") {
       document.getElementById("final-meta").textContent = "Финал — Вычеркивание тем";
@@ -723,7 +845,7 @@ function renderTV(board) {
       document.getElementById("final-meta").textContent = `Проверка ответов (${state.reveal_idx + 1} из ${state.reveal_order.length})`;
       qTextEl.textContent = `Правильный ответ: ${state.final_question.answer}`;
       revBox.innerHTML = `Игрок <b>${p.name}</b>: «${p.final_ans}» (Ставка: ${p.bet})` +
-        (!liveHostMode ? `<div style="font-size:1rem; color:var(--muted); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
+        (!liveHostMode ? `<div style="font-size:1rem; color:var(--subtext); margin-top:8px;">Проголосовало: ${voted} из ${total}</div>` : "");
     } else if (state.phase === "GAME_OVER") {
       document.getElementById("final-meta").textContent = "Итоги игры";
       const sorted = Object.values(state.players).sort((a, b) => b.score - a.score);
@@ -735,13 +857,15 @@ function renderTV(board) {
 
   const pBar = document.getElementById("players-bar");
   if (!state.player_order.length) {
-    pBar.innerHTML = `<div style="color:var(--muted); align-self:center; font-size:0.95rem;">Ожидание подключения игроков...</div>`;
+    pBar.innerHTML = `<div style="color:var(--subtext); align-self:center; font-size:1.05rem;">Ожидание подключения игроков...</div>`;
   } else {
+    const canKick = state.phase === "LOBBY" || liveHostMode;
     pBar.innerHTML = state.player_order.map(pid => {
       const p = state.players[pid];
       const isAct = pid === state.active_player && ["BOARD", "FINAL_BAN"].includes(state.phase);
       const isAns = pid === state.buzzer_winner || pid === state.reveal_pid;
-      return `<div class="player-card ${isAct ? 'active' : ''} ${isAns ? 'answering' : ''}"><div class="player-name">${p.name}</div><div class="player-score">${p.score}</div></div>`;
+      const kickBtn = canKick ? `<button class="kick-btn" onclick="kickPlayer('${pid}')" title="Удалить игрока">×</button>` : "";
+      return `<div class="player-card ${isAct ? 'active' : ''} ${isAns ? 'answering' : ''}">${kickBtn}<div class="player-name">${p.name}</div><div class="player-score">${p.score}</div></div>`;
     }).join("");
   }
 }
